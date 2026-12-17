@@ -22,18 +22,25 @@ function timeAgo(iso) {
 const POLL_MS = 45000;
 
 export default function NotificationBell() {
-    const userId = usePage().props?.auth?.user?.id;
+    const user = usePage().props?.auth?.user;
+    const userId = user?.id;
+    // The feed needs a signed-in, verified user: don't poll otherwise
+    // (it only returned 401/403 errors into the console).
+    const canPoll = Boolean(user?.verified);
     const [items, setItems] = useState([]);
     const [unread, setUnread] = useState(0);
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
 
+    const stopped = useRef(false);
     const fetchFeed = useCallback(async () => {
+        if (stopped.current) return;
         try {
             const res = await fetch('/notifications/feed', {
                 headers: { Accept: 'application/json' },
                 credentials: 'same-origin',
             });
+            if (res.status === 401 || res.status === 403) { stopped.current = true; return; }
             if (!res.ok) return;
             const data = await res.json();
             setItems(data.items || []);
@@ -43,13 +50,15 @@ export default function NotificationBell() {
 
     // Poll on mount + interval; refresh after each Inertia navigation.
     useEffect(() => {
+        if (!canPoll) return undefined;
+        stopped.current = false;
         fetchFeed();
         const id = setInterval(() => {
             if (document.visibilityState === 'visible') fetchFeed();
         }, POLL_MS);
         const off = router.on('finish', () => fetchFeed());
         return () => { clearInterval(id); off(); };
-    }, [fetchFeed]);
+    }, [fetchFeed, canPoll]);
 
     // Real-time push (Reverb) — additive to polling. No-op if Reverb isn't
     // configured (getEcho() returns null) or there's no user.

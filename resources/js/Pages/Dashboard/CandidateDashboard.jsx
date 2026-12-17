@@ -1,12 +1,15 @@
 import { Head, Link, usePage, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
 import { FullFooter } from '@/Components/Footer';
 import CountUp from '@/Components/CountUp';
-import { confirmDialog } from '@/lib/dialog';
+import { confirmDialog, toast } from '@/lib/dialog';
 
 export default function CandidateDashboard() {
-    const { stats, auth, aiEnabled, githubEnabled } = usePage().props;
+    const { stats, auth, aiEnabled, githubEnabled, flash } = usePage().props;
+
+    // One-off messages from a redirect (e.g. "Email verified successfully!").
+    useEffect(() => { if (flash?.success) toast(flash.success, 'success'); }, [flash?.success]);
     const user = auth?.user;
     const gh = stats?.github;
 

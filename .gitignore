@@ -24,3 +24,4 @@ yarn-error.log
 
 # DB dumps/backups — never commit or deploy
 *.sql
+/_deploy

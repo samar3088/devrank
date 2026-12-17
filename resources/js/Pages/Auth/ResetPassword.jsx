@@ -1,3 +1,4 @@
+import LoadingButton from '@/Components/LoadingButton';
 import { Head, useForm, Link } from '@inertiajs/react';
 
 export default function ResetPassword({ token, email }) {

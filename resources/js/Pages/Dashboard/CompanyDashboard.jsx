@@ -1,9 +1,14 @@
 import { Head, usePage, Link } from '@inertiajs/react';
+import { useEffect } from 'react';
+import { toast } from '@/lib/dialog';
 import CompanyLayout from '@/Layouts/CompanyLayout';
 import CountUp from '@/Components/CountUp';
 
 export default function CompanyDashboard() {
-    const { auth, stats } = usePage().props;
+    const { auth, stats, flash } = usePage().props;
+
+    // One-off messages from a redirect (e.g. "Email verified successfully!").
+    useEffect(() => { if (flash?.success) toast(flash.success, 'success'); }, [flash?.success]);
 
     const header = (
         <div className="dash-header">

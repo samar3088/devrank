@@ -155,6 +155,20 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - Routes: `GET /notifications`, `GET /notifications/feed` (JSON), `POST /notifications/read-all`, `POST /notifications/{notification}/read`. Fetch POSTs send the `X-XSRF-TOKEN` cookie header.
 - **Triggers** (call `app(NotificationService::class)->notify(...)`, `actorId` skips self-notify): outreach received (`InterestService::sendInterest`), interest accepted/declined (`respond`), answer accepted + new reply (`ForumService`), quiz passed (`QuizService::completeAttempt`), **rank-up** (`ScoreService::notifyRankChanges` — daily via `recompute-scores`, compares `users.last_rank_position`, silent on baseline), **admin moderation** (`NotificationService::notifyAdmins` → all super+sub admins, fired when an interview review auto-hides at the report threshold). Admins inherit the bell because **`AdminLayout` wraps `MainLayout`**.
 
+## Automated tests (added in the module-testing pass)
+- **`php artisan test`** runs against a separate **`devrank_test`** database (phpunit.xml) with `RefreshDatabase` — never the dev DB. Create it once: `CREATE DATABASE devrank_test;` (XAMPP root, no password).
+- **`npm run test:jsx`** fails if any `.jsx` renders a component it never imports/declares (that crash blanked the reset-password page).
+- Module test reports + tracker live in the project files (`testing/`). Every fix gets a test proved to fail with the fix undone.
+
+## Auth hardening (module 1)
+- **Rate limits are per route:** the `throttle` alias is `App\Http\Middleware\ThrottlePerRoute` (adds method+URI to the key). Laravel's default shared ONE counter per user/IP across every throttled route.
+- **Password change signs out other sessions:** `AuthenticateSession` is on the web group; reset also rotates `remember_token` and fires `PasswordReset`.
+- **No account enumeration:** forgot-password always says "If that email is registered…"; the reset form gives the same "invalid or expired link" for unknown email and bad token.
+- **Back after logout shows nothing:** `NoStoreForAuthenticated` sets `Cache-Control: no-store` + `Inertia::encryptHistory()` for signed-in users; logout calls `Inertia::clearHistory()`. (History encryption needs a secure context: HTTPS or localhost/127.0.0.1.)
+- **Themed error page:** `bootstrap/app.php` renders `Pages/Error.jsx` for 403/404/429/503 (500 too when `APP_DEBUG` is off); 419 → `back(303)` with "page expired" (JSON callers still get 419); an expired verify link → `/email/verify` with `status=link-expired`.
+- Login uses `redirect()->intended()`; shared `auth.user.verified` (the bell only polls when verified).
+- **Local:** the XAMPP subfolder URL (`localhost/devrank/public`) loads blank because Vite chunks are requested from `/build/…`; use `php artisan serve` (127.0.0.1:8000).
+
 ## Testing approach (no Chrome extension yet)
 - **Routes:** curl audit — log in per role (CSRF via `XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header), GET every page, expect 200.
 - **Write flows:** call the service/controller logic directly in `php artisan tinker` inside a `DB::beginTransaction()` … `DB::rollBack()` so nothing persists. This is how the real bugs were caught.
