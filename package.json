@@ -3,7 +3,8 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test:jsx": "node tests/js/check-jsx-imports.mjs"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

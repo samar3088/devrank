@@ -69,7 +69,7 @@ class PasswordResetController extends Controller
         );
 
         if ($result['success']) {
-            return redirect('/register')->with('status', $result['message']);
+            return redirect('/account')->with('status', $result['message']);
         }
 
         return back()->withErrors(['email' => $result['message']]);

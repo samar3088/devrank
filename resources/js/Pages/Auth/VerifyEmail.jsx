@@ -92,6 +92,12 @@ export default function VerifyEmail() {
                             </svg>
                         </div>
                         <h2>Check Your Email</h2>
+                        {status === 'link-expired' && (
+                            <div className="verify-alert" role="alert">
+                                <span>⚠️</span>
+                                <span>That verification link has expired or is invalid. Use the button below to get a new one.</span>
+                            </div>
+                        )}
                         <p className="verify-desc">
                             We've sent a verification link to <strong>{auth.user.email}</strong>.
                             Click the link in the email to activate your account.

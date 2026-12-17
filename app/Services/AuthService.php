@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Inertia;
 
 class AuthService
 {
@@ -88,6 +89,9 @@ class AuthService
         Auth::logout();
         request()->session()->invalidate();
         request()->session()->regenerateToken();
+
+        // Wipe Inertia's page history so Back can't show the signed-out user's pages.
+        Inertia::clearHistory();
     }
 
     /**

@@ -24,7 +24,9 @@ class AuthController extends Controller
             return redirect('/dashboard');
         }
 
-        return Inertia::render('Auth/Register');
+        return Inertia::render('Auth/Register', [
+            'status' => session('status'),
+        ]);
     }
 
     /**
@@ -80,7 +82,8 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect('/dashboard');
+        // Back to the page they were trying to open (e.g. an email-verify link).
+        return redirect()->intended('/dashboard');
     }
 
     /**
