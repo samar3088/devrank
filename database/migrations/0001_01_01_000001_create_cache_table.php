@@ -14,6 +14,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Already present on databases where the tables were created by hand:
+        // leave them alone here AND on rollback (see down()).
         if (! Schema::hasTable('cache')) {
             Schema::create('cache', function (Blueprint $table) {
                 $table->string('key')->primary();
@@ -33,7 +35,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('cache');
-        Schema::dropIfExists('cache_locks');
+        // Deliberately a no-op: this migration only fills a gap, and on an
+        // existing database the cache tables may predate it. Dropping them on
+        // rollback would break CACHE_STORE=database.
     }
 };
