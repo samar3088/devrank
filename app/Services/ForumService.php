@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Category;
 use App\Models\Like;
 use App\Models\Reply;
+use App\Models\Setting;
 use App\Models\Tag;
 use App\Models\Topic;
 use App\Models\User;
@@ -250,7 +251,7 @@ class ForumService
             ->where('points_awarded', '>', 0)
             ->count();
 
-        return $rewardedToday < config('devrank.limits.daily_rewarded_replies', 10)
+        return $rewardedToday < Setting::limit('daily_rewarded_replies')
             ? (int) config('devrank.points.reply_posted', 5)
             : 0;
     }

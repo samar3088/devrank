@@ -4,7 +4,7 @@ import MainLayout from '@/Layouts/MainLayout';
 import { FullFooter } from '@/Components/Footer';
 import CountUp from '@/Components/CountUp';
 import SaveJobButton from '@/Components/SaveJobButton';
-import { promptDialog } from '@/lib/dialog';
+import { promptDialog, toast } from '@/lib/dialog';
 
 export default function JobsIndex() {
     const { jobs, tags, filters, auth, savedJobIds } = usePage().props;
@@ -102,7 +102,11 @@ export default function JobsIndex() {
                                         experience: filters?.experience?.length ? filters.experience : null,
                                         tag_id: filters?.tag ? parseInt(filters.tag) : null,
                                     },
-                                }, { preserveScroll: true });
+                                }, {
+                                    preserveScroll: true,
+                                    onSuccess: () => toast('Search saved. We’ll alert you when matching jobs are posted.', 'success'),
+                                    onError: (errors) => toast(Object.values(errors)[0], 'error'),
+                                });
                             }}
                         >
                             🔔 Save &amp; alert me

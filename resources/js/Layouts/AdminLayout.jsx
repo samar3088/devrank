@@ -33,6 +33,7 @@ const NAV = [
             { label: 'Quiz Mgmt',    icon: '🎯', href: '/admin/quiz',           name: 'admin.quiz.index', permission: 'quizzes.manage' },
             { label: 'Seasons',      icon: '🏆', href: '/admin/seasons',        name: 'admin.seasons', permission: 'quizzes.manage' },
             { label: 'Analytics', icon: '📈', href: '/admin/analytics', name: 'admin.analytics' },
+            { label: 'Limits',       icon: '🎚️', href: '/admin/settings',       name: 'admin.settings', permission: 'system.settings' },
         ],
     },
 ];

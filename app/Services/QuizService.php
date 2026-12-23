@@ -240,6 +240,16 @@ class QuizService
         return $existing ?? $this->gradeCoding($attempt, $question, $answerText, $pasteCount, $timeSpentSeconds);
     }
 
+    /** Answers saved so far, keyed by question, without saying which are right. */
+    public function savedAnswers(QuizAttempt $attempt): array
+    {
+        return $attempt->answers()->get(['question_id', 'selected_option_id', 'answer_text'])
+            ->mapWithKeys(fn ($a) => [$a->question_id => [
+                'selectedOptionId' => $a->selected_option_id,
+                'answerText'       => $a->answer_text,
+            ]])->all();
+    }
+
     // ── Complete attempt + update rankings ───────────────────────
     /**
      * RANKING LOGIC:

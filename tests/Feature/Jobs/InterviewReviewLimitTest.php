@@ -32,13 +32,14 @@ class InterviewReviewLimitTest extends TestCase
 
         $this->review($this->user(), 'QA Test Ltd')->assertSessionHasNoErrors();
 
-        $this->travel(181)->days();
+        $this->travel(91)->days();
         $this->review($user, 'QA Test Ltd')->assertSessionHasNoErrors();
         $this->assertSame(3, InterviewReview::count());
     }
 
     public function test_only_a_few_reviews_a_day(): void
     {
+        config()->set('devrank.limits.daily_reviews', 3);
         $user = $this->user();
         foreach (['A', 'B', 'C'] as $name) {
             $this->review($user, "QA Test $name")->assertSessionHasNoErrors();

@@ -6,14 +6,14 @@ import { csrfHeaders } from '@/lib/csrf';
 import { toast } from '@/lib/dialog';
 
 export default function QuizAttempt() {
-    const { quiz, attemptId, attemptNumber, secondsLeft } = usePage().props;
+    const { quiz, attemptId, attemptNumber, secondsLeft, savedAnswers } = usePage().props;
     const questions   = quiz.questions;
 
     const [currentIndex, setCurrentIndex]   = useState(0);
-    const [answers, setAnswers]             = useState({});
+    const [answers, setAnswers]             = useState(savedAnswers);
     const [timeLeft, setTimeLeft]           = useState(secondsLeft);
     const [submitting, setSubmitting]       = useState(false);
-    const [submitted, setSubmitted]         = useState({});
+    const [submitted, setSubmitted]         = useState(() => Object.fromEntries(Object.keys(savedAnswers).map(id => [id, true])));
     const [aiFlagWarning, setAiFlagWarning] = useState(false);
     const [runResults, setRunResults]       = useState({});
     const [running, setRunning]             = useState(false);

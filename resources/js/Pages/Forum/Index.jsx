@@ -82,7 +82,7 @@ export default function ForumIndex() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
                         <div>
                             <h1>Developer Forum</h1>
-                            <p>Real questions. Verified human answers. Knowledge that builds your rank.</p>
+                            <p>Ask a question or answer one. Helpful answers build your rank.</p>
                         </div>
                         {user && !isCompany && (
                             <Link href="/forum/create" className="btn-sm btn-primary-sm" style={{ padding: '10px 20px', fontSize: '14px' }}>+ New Topic</Link>

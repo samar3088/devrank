@@ -176,6 +176,9 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - **Forum points:** `replies.points_awarded` records what a reply earned; none on your own topic or past `limits.daily_rewarded_replies`; own answers cannot be accepted.
 - **Take points away only with `User::deductRankPoints()`.** The column is unsigned, so `GREATEST(score - n, 0)` throws when the score is below n.
 - **Interview reviews:** `limits.daily_reviews` and `limits.review_cooldown_days` per company.
+- **Admin-set limits:** read `daily_rewarded_replies`, `daily_reviews` and `review_cooldown_days` through `Setting::limit()`, never `config()`. The super admin edits them at `/admin/settings` (`system.settings`); config holds the defaults (3, 1, 90).
+- **Quiz page:** `POST /quiz/{quiz}/start` redirects to `GET /quiz/attempt/{attempt}`, which is safe to refresh and returns `savedAnswers`.
+- **No "verified human" or AI wording** on a page unless it is shown only when `aiEnabled` is on.
 - **Candidate profile** `/candidate/profile`, **saved jobs** `/saved-jobs` (`saved_jobs`, in export and erasure).
 - **fetch() calls** use `csrfHeaders()` from `resources/js/lib/csrf.js`; there is no csrf meta tag on the page.
 - Rank as "top X%" comes from `CredentialService::topPercent()` only.

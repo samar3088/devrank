@@ -6,12 +6,13 @@ return [
         'monthly_job_posts' => 5,
         'monthly_outreach' => 10,
         'max_tags_per_topic' => 10,
+        // Defaults for the three limits below; the super admin can change them at /admin/settings.
         // Replies per day that earn points; later ones are posted without points.
-        'daily_rewarded_replies' => 10,
+        'daily_rewarded_replies' => 3,
         // Interview reviews: per person per day, and days before the same person
         // can review the same company again.
-        'daily_reviews' => 3,
-        'review_cooldown_days' => 180,
+        'daily_reviews' => 1,
+        'review_cooldown_days' => 90,
     ],
 
     'jobs' => [

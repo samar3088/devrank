@@ -1,13 +1,16 @@
 import { Head, Link, usePage, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
 import { FullFooter } from '@/Components/Footer';
 import CountUp from '@/Components/CountUp';
 import { DIFFICULTY_COLORS } from '@/constants';
+import { toast } from '@/lib/dialog';
 
 export default function QuizIndex() {
-    const { quizzes, filters, auth } = usePage().props;
+    const { quizzes, filters, auth, flash } = usePage().props;
     const [difficulty, setDifficulty] = useState(filters.difficulty || '');
+
+    useEffect(() => { if (flash?.error) toast(flash.error, 'error'); }, [flash?.error]);
 
     const isCandidate = auth?.user?.roles?.includes('candidate');
 
@@ -27,7 +30,7 @@ export default function QuizIndex() {
                     <h1 style={{ marginTop: 4, marginBottom: 16 }}>Prove What You Know</h1>
                     <p style={{ color: 'var(--text3)', fontSize: 15 }}>
                         Pass a quiz with ≥ 70% to earn a Verified Skill Badge on your profile and rank points in that tag.
-                        All answers AI-checked — only genuine human knowledge counts.
+                        Every quiz is timed, and a retake only adds points when you beat your best score.
                     </p>
                 </div>
 

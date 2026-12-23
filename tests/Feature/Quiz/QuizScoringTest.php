@@ -41,9 +41,11 @@ class QuizScoringTest extends TestCase
 
     private function start(User $user, Quiz $quiz): QuizAttempt
     {
-        $this->actingAs($user)->post("/quiz/{$quiz->id}/start")->assertOk();
+        $response = $this->actingAs($user)->post("/quiz/{$quiz->id}/start");
+        $attempt  = QuizAttempt::where('user_id', $user->id)->where('quiz_id', $quiz->id)->latest('id')->first();
+        $response->assertRedirect("/quiz/attempt/{$attempt->id}");
 
-        return QuizAttempt::where('user_id', $user->id)->where('quiz_id', $quiz->id)->latest('id')->first();
+        return $attempt;
     }
 
     private function answerCorrectly(User $user, QuizAttempt $attempt, Quiz $quiz, int $howMany)
@@ -161,7 +163,7 @@ class QuizScoringTest extends TestCase
 
         $this->travel(4)->minutes();
 
-        $this->actingAs($user)->post("/quiz/{$quiz->id}/start")
+        $this->actingAs($user)->followingRedirects()->post("/quiz/{$quiz->id}/start")
             ->assertInertia(fn (Assert $page) => $page->where('attemptId', $attempt->id)->where('secondsLeft', 360));
     }
 
@@ -189,7 +191,7 @@ class QuizScoringTest extends TestCase
 
         $this->actingAs($user)->post("/quiz/{$ended->id}/start")->assertSessionHas('error', 'This challenge has ended.');
         $this->actingAs($user)->post("/quiz/{$future->id}/start")->assertSessionHas('error', 'This challenge has not opened yet.');
-        $this->actingAs($user)->post("/quiz/{$live->id}/start")->assertOk();
+        $this->actingAs($user)->post("/quiz/{$live->id}/start")->assertSessionMissing('error');
         $this->assertSame(1, QuizAttempt::count());
 
         $this->actingAs($user)->get("/quiz/{$ended->slug}")
@@ -208,5 +210,50 @@ class QuizScoringTest extends TestCase
 
         $this->assertSame('abandoned', $attempt->fresh()->status);
         $this->assertNotSame($attempt->id, $this->start($user, $quiz)->id);
+    }
+
+    public function test_refreshing_during_a_quiz_keeps_the_answers_and_the_clock(): void
+    {
+        $quiz    = $this->quiz();
+        $user    = $this->user();
+        $attempt = $this->start($user, $quiz);
+        $this->answerCorrectly($user, $attempt, $quiz, 1);
+        $question = $quiz->questions->first();
+
+        $this->travel(60)->seconds();
+        $response = $this->get("/quiz/attempt/{$attempt->id}")->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Quiz/Attempt')
+                ->where('secondsLeft', 540)
+                ->where("savedAnswers.{$question->id}.selectedOptionId", $question->options->firstWhere('is_correct', true)->id)
+                ->missing("savedAnswers.{$quiz->questions->last()->id}"));
+
+        // The page must never say which answer is right.
+        $this->assertStringNotContainsString('is_correct', $response->getContent());
+        $this->assertStringNotContainsString('marks_awarded', $response->getContent());
+    }
+
+    public function test_an_attempt_page_is_private_and_leads_to_the_result_once_submitted(): void
+    {
+        $quiz    = $this->quiz();
+        $user    = $this->user();
+        $attempt = $this->start($user, $quiz);
+
+        $this->actingAs($this->user())->get("/quiz/attempt/{$attempt->id}")->assertForbidden();
+
+        $this->finish($user, $attempt);
+        $this->actingAs($user)->get("/quiz/attempt/{$attempt->id}")->assertRedirect("/quiz/result/{$attempt->id}");
+    }
+
+    public function test_refreshing_a_quiz_that_was_withdrawn_gives_a_plain_message(): void
+    {
+        $user = $this->user();
+        foreach ([fn ($quiz) => $quiz->update(['status' => 'draft']), fn ($quiz) => $quiz->delete()] as $withdraw) {
+            $quiz    = $this->quiz();
+            $attempt = $this->start($user, $quiz);
+            $withdraw($quiz);
+
+            $this->get("/quiz/attempt/{$attempt->id}")->assertRedirect('/quiz')
+                ->assertSessionHas('error', 'This quiz is no longer available.');
+        }
     }
 }

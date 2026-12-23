@@ -22,16 +22,26 @@ class QuizAttemptController extends Controller
                 ->with('error', $result['error']);
         }
 
-        $attempt = $result['attempt'];
+        return redirect()->route('quiz.attempt', $result['attempt']);
+    }
 
-        // Already completed (shouldn't happen via normal flow, safety net)
+    // ── The quiz page: safe to refresh ───────────────────────────
+    public function show(QuizAttempt $attempt)
+    {
+        abort_unless($attempt->user_id === auth()->id(), 403);
+
         if ($attempt->isCompleted()) {
-            return redirect()->route('quiz.result', $attempt->id)
-                ->with('info', 'You have already completed this attempt.');
+            return redirect()->route('quiz.result', $attempt->id);
         }
 
+        if ($attempt->quiz?->status !== 'published') {
+            return redirect()->route('quiz.index')->with('error', 'This quiz is no longer available.');
+        }
+
+        // Out of time: the page opens at 0:00 and submits itself.
         return Inertia::render('Quiz/Attempt', [
-            'quiz'          => $this->quizService->getQuizForAttempt($quiz->slug),
+            'quiz'          => $this->quizService->getQuizForAttempt($attempt->quiz->slug),
+            'savedAnswers'  => (object) $this->quizService->savedAnswers($attempt),
             'attemptId'     => $attempt->id,
             'attemptNumber' => $attempt->attempt_number,
             'secondsLeft'   => $attempt->secondsLeft(),

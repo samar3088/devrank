@@ -151,6 +151,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/interests/{interestRequest}/respond', [InterestController::class, 'respond'])->name('interests.respond');
         // Quiz attempts
         Route::post('/quiz/{quiz}/start',              [QuizAttemptController::class, 'start'])->name('quiz.start');
+        Route::get('/quiz/attempt/{attempt}',          [QuizAttemptController::class, 'show'])->name('quiz.attempt');
         Route::post('/quiz/attempt/{attempt}/answer',  [QuizAttemptController::class, 'answer'])->name('quiz.answer');
         Route::post('/quiz/attempt/{attempt}/run',      [QuizAttemptController::class, 'runTests'])->middleware('throttle:20,1')->name('quiz.run');
         Route::post('/quiz/attempt/{attempt}/complete',[QuizAttemptController::class, 'complete'])->name('quiz.complete');
@@ -225,6 +226,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/categories/{category}',              [AdminController::class, 'updateCategory'])->name('categories.update');
         Route::delete('/categories/{category}',           [AdminController::class, 'destroyCategory'])->name('categories.destroy');
         Route::post('/categories/{category}/toggle',      [AdminController::class, 'toggleCategory'])->name('categories.toggle');
+
+        // Platform limits: super admin only (sub_admin has no system.settings).
+        Route::middleware('permission:system.settings')->group(function () {
+            Route::get('/settings', [\App\Http\Controllers\Admin\SettingController::class, 'edit'])->name('settings');
+            Route::put('/settings', [\App\Http\Controllers\Admin\SettingController::class, 'update'])->name('settings.update');
+        });
 
         // Seasons management (#8) — same permission as challenge/quiz management.
         Route::middleware('permission:quizzes.manage')->group(function () {

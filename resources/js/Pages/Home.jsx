@@ -1,9 +1,11 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import MainLayout from '@/Layouts/MainLayout';
 import { FullFooter } from '@/Components/Footer';
 import CountUp from '@/Components/CountUp';
 
 export default function Home() {
+    const { aiEnabled } = usePage().props;
+
     return (
         <MainLayout>
             <Head title="Where Knowledge Builds Careers" />
@@ -30,10 +32,12 @@ export default function Home() {
                                 <div className="hero-stat-value"><CountUp end={1340} /></div>
                                 <div className="hero-stat-label">Companies Hiring</div>
                             </div>
-                            <div>
-                                <div className="hero-stat-value"><CountUp end={98} suffix="%" /></div>
-                                <div className="hero-stat-label">Human-Verified Answers</div>
-                            </div>
+                            {aiEnabled && (
+                                <div>
+                                    <div className="hero-stat-value"><CountUp end={98} suffix="%" /></div>
+                                    <div className="hero-stat-label">Human-Verified Answers</div>
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -55,10 +59,12 @@ export default function Home() {
                                     <div className="hcard-bar-row">Interviews <div className="bar"><span className="bar-grow" data-reveal="none" style={{'--bar-w':'95%'}}></span></div> 95</div>
                                 </div>
                                 <div style={{display:'flex',alignItems:'center',gap:'8px',marginTop:'16px'}}>
-                                    <div className="human-score">
-                                        <div className="hs-bar"><div className="hs-fill bar-grow" data-reveal="none" style={{'--bar-w':'96%'}}></div></div>
-                                        96% Human
-                                    </div>
+                                    {aiEnabled && (
+                                        <div className="human-score">
+                                            <div className="hs-bar"><div className="hs-fill bar-grow" data-reveal="none" style={{'--bar-w':'96%'}}></div></div>
+                                            96% Human
+                                        </div>
+                                    )}
                                     <span className="home-badge home-badge-violet">Verified</span>
                                 </div>
                             </div>
@@ -146,7 +152,7 @@ export default function Home() {
                         <div className="lb-row" style={{background:'var(--surface)',borderBottom:'1px solid var(--border2)'}} data-reveal="fade">
                             <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Rank</span>
                             <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Candidate</span>
-                            <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Human Score</span>
+                            {aiEnabled && <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Human Score</span>}
                             <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Tags</span>
                             <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Score</span>
                         </div>
@@ -262,6 +268,8 @@ export default function Home() {
 }
 
 function LeaderboardRow({ rank, rankClass, initials, name, city, score, tags, points }) {
+    const { aiEnabled } = usePage().props;
+
     return (
         <div className="lb-row" data-reveal="fade">
             <div className={`rank-badge ${rankClass}`}>{rank}</div>
@@ -272,10 +280,12 @@ function LeaderboardRow({ rank, rankClass, initials, name, city, score, tags, po
                     <div style={{fontSize:'11px',color:'var(--text3)'}}>{city}</div>
                 </div>
             </div>
-            <div className="human-score">
-                <div className="hs-bar"><div className="hs-fill bar-grow" data-reveal="none" style={{'--bar-w':score}}></div></div>
-                {score}
-            </div>
+            {aiEnabled && (
+                <div className="human-score">
+                    <div className="hs-bar"><div className="hs-fill bar-grow" data-reveal="none" style={{'--bar-w':score}}></div></div>
+                    {score}
+                </div>
+            )}
             <div className="home-tags">
                 {tags.map(tag => <span key={tag} className="home-tag">{tag}</span>)}
             </div>

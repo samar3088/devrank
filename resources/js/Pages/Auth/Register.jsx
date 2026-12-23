@@ -70,10 +70,10 @@ export default function Register({ status }) {
                             </div>
                         </div>
                         <div className="auth-feature">
-                            <div className="auth-feature-icon">🤖</div>
+                            <div className="auth-feature-icon">⏱️</div>
                             <div>
-                                <div className="auth-feature-title">AI Detection Built In</div>
-                                <div className="auth-feature-desc">Every answer is verified human. Your rank means something because we ensure it can't be gamed.</div>
+                                <div className="auth-feature-title">Points You Have to Earn</div>
+                                <div className="auth-feature-desc">Quizzes are timed, and retakes only add points when you beat your best score. Points for forum answers have a daily limit.</div>
                             </div>
                         </div>
                         <div className="auth-feature">

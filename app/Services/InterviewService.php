@@ -2,8 +2,10 @@
 
 namespace App\Services;
 use App\Models\InterviewReview;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
  
 class InterviewService
 {
@@ -46,14 +48,14 @@ class InterviewService
     {
         $reviews = InterviewReview::where('user_id', $user->id);
 
-        $days = (int) config('devrank.limits.review_cooldown_days', 180);
+        $days = Setting::limit('review_cooldown_days');
         if ((clone $reviews)->where('company_name', $companyName)->where('created_at', '>', now()->subDays($days))->exists()) {
             return "You have already reviewed this company. You can review it again {$days} days after your last review.";
         }
 
-        $daily = (int) config('devrank.limits.daily_reviews', 3);
+        $daily = Setting::limit('daily_reviews');
         if ($reviews->where('created_at', '>=', today())->count() >= $daily) {
-            return "You can post up to {$daily} reviews a day. Please come back tomorrow.";
+            return "You can post up to {$daily} ".Str::plural('review', $daily)." a day. Please come back tomorrow.";
         }
 
         return null;

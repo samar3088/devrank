@@ -14,9 +14,13 @@ class SavedSearchController extends Controller
             'alerts'            => ['boolean'],
             'filters'           => ['array'],
             'filters.search'    => ['nullable', 'string', 'max:120'],
-            'filters.job_type'  => ['nullable', 'string', 'max:40'],
-            'filters.work_mode' => ['nullable', 'string', 'max:40'],
-            'filters.experience'=> ['nullable', 'string', 'max:40'],
+            // The job board lets people tick several values per filter.
+            'filters.job_type'     => ['nullable', 'array', 'max:10'],
+            'filters.job_type.*'   => ['string', 'max:40'],
+            'filters.work_mode'    => ['nullable', 'array', 'max:10'],
+            'filters.work_mode.*'  => ['string', 'max:40'],
+            'filters.experience'   => ['nullable', 'array', 'max:10'],
+            'filters.experience.*' => ['string', 'max:40'],
             'filters.tag_id'    => ['nullable', 'integer'],
         ]);
 
