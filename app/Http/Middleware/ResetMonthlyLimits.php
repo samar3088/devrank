@@ -16,12 +16,13 @@ class ResetMonthlyLimits
 
             // Reset limits if we're in a new month
             if (!$user->limits_reset_at || $user->limits_reset_at->lt(now()->startOfMonth())) {
-                $user->update([
+                // Not fillable, so update() would skip these without an error.
+                $user->forceFill([
                     'monthly_job_applications' => 0,
                     'monthly_job_posts' => 0,
                     'monthly_outreach_sent' => 0,
                     'limits_reset_at' => now()->startOfMonth(),
-                ]);
+                ])->save();
             }
         }
 

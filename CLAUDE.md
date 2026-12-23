@@ -215,6 +215,7 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - **Who is waiting:** use the scopes `JobApplication::awaitingReply()` and `overdue()`; closed accounts do not count.
 - **Deleting a job** is refused while someone waits. Deleted jobs still count in the trust score, response rate and reply time.
 - **A closed job's page** opens only for people who applied.
+- **`User` counters, scores and dates** (`monthly_*`, `limits_reset_at`, `total_rank_score`…) are not fillable: `update()` skips them without an error. Use `forceFill([...])->save()` or `increment()`.
 
 ## After every module (Samar, 23 Dec 2026)
 Before a module is called done: remove proven dead code, check queries on a copy with thousands of rows (`EXPLAIN`, query count flat as rows grow), then run the whole test suite again. Unused files and packages are listed for Samar's pick first.
