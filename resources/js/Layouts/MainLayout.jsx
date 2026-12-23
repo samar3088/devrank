@@ -166,6 +166,20 @@ export default function MainLayout({ children }) {
                                             )}
 
                                             {isCandidate && (
+                                                <Link href="/candidate/profile" className="nav-dropdown-item"
+                                                    onClick={() => setDropdownOpen(false)}>
+                                                    ✏️ Edit Profile
+                                                </Link>
+                                            )}
+
+                                            {isCandidate && (
+                                                <Link href="/saved-jobs" className="nav-dropdown-item"
+                                                    onClick={() => setDropdownOpen(false)}>
+                                                    🔖 Saved Jobs
+                                                </Link>
+                                            )}
+
+                                            {isCandidate && (
                                                 <Link href="/interests" className="nav-dropdown-item"
                                                     onClick={() => setDropdownOpen(false)}>
                                                     💌 Interests

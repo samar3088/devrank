@@ -41,4 +41,18 @@ class QuizAttempt extends Model
  
     public function isCompleted(): bool  { return $this->status === 'completed'; }
     public function isInProgress(): bool { return $this->status === 'in_progress'; }
+
+    /** Seconds left on the server's clock (the browser timer is only a display). */
+    public function secondsLeft(): int
+    {
+        $limit = $this->quiz->time_limit_minutes * 60;
+
+        return max(0, $limit - (int) $this->started_at->diffInSeconds(now()));
+    }
+
+    /** Past the time limit, with 30 seconds' grace for a slow connection. */
+    public function isExpired(): bool
+    {
+        return $this->started_at->copy()->addMinutes($this->quiz->time_limit_minutes)->addSeconds(30)->isPast();
+    }
 }

@@ -89,10 +89,4 @@ class AnonymityService
     {
         return 'Candidate #' . strtoupper(substr(md5('devrank-anon-' . $candidateId), 0, 4));
     }
-
-    /** Two-char initials for a masked avatar. */
-    public function maskedInitials(int $candidateId): string
-    {
-        return substr(strtoupper(md5('devrank-anon-' . $candidateId)), 0, 2);
-    }
 }

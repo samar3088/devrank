@@ -34,14 +34,22 @@ class QuizAttemptController extends Controller
             'quiz'          => $this->quizService->getQuizForAttempt($quiz->slug),
             'attemptId'     => $attempt->id,
             'attemptNumber' => $attempt->attempt_number,
+            'secondsLeft'   => $attempt->secondsLeft(),
         ]);
+    }
+
+    /** Own attempt, still open, still inside the time limit. */
+    private function ensureOpen(QuizAttempt $attempt): void
+    {
+        abort_unless($attempt->user_id === auth()->id(), 403);
+        abort_unless($attempt->isInProgress(), 422, 'Attempt already completed.');
+        abort_if($attempt->isExpired(), 422, 'Time is up for this quiz.');
     }
 
     // ── Submit one answer (JSON) ─────────────────────────────────
     public function answer(Request $request, QuizAttempt $attempt)
     {
-        abort_unless($attempt->user_id === auth()->id(), 403);
-        abort_unless($attempt->isInProgress(), 422, 'Attempt already completed.');
+        $this->ensureOpen($attempt);
 
         $validated = $request->validate([
             // Scope the question to THIS attempt's quiz — otherwise a candidate
@@ -72,8 +80,7 @@ class QuizAttemptController extends Controller
     // ── Run sample tests (Judge0) without submitting ─────────────
     public function runTests(Request $request, QuizAttempt $attempt)
     {
-        abort_unless($attempt->user_id === auth()->id(), 403);
-        abort_unless($attempt->isInProgress(), 422, 'Attempt already completed.');
+        $this->ensureOpen($attempt);
         abort_unless(config('devrank.judge0.enabled'), 404);
 
         $validated = $request->validate([
@@ -91,19 +98,12 @@ class QuizAttemptController extends Controller
     }
 
     // ── Complete attempt ─────────────────────────────────────────
-    public function complete(Request $request, QuizAttempt $attempt)
+    public function complete(QuizAttempt $attempt)
     {
         abort_unless($attempt->user_id === auth()->id(), 403);
 
-        $validated = $request->validate([
-            'time_taken_seconds' => ['required', 'integer', 'min:0'],
-        ]);
-
-        // Enforce time limit with 30s grace
-        $maxAllowed = ($attempt->quiz->time_limit_minutes * 60) + 30;
-        $timeTaken  = min($validated['time_taken_seconds'], $maxAllowed);
-
-        $attempt = $this->quizService->completeAttempt($attempt, $timeTaken);
+        // Late submissions are fine: answers after the time limit were never saved.
+        $attempt = $this->quizService->completeAttempt($attempt);
 
         return redirect()->route('quiz.result', $attempt->id)
             ->with('success', 'Quiz submitted!');

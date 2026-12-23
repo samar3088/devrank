@@ -79,6 +79,7 @@ class AccountService
             'mock_interviews'    => \App\Models\MockInterview::where('user_id', $user->id)
                                        ->select('id', 'company_name', 'role', 'status', 'ai_graded', 'overall_score', 'transcript', 'summary', 'created_at'),
             'saved_searches'     => $user->savedSearches()->select('id', 'name', 'filters', 'alerts', 'created_at'),
+            'saved_jobs'         => $user->savedJobs()->select('jobs_listing.id', 'jobs_listing.title', 'jobs_listing.slug'),
             'interview_reviews'  => \App\Models\InterviewReview::where('user_id', $user->id)
                                        ->select('id', 'company_name', 'role_applied', 'interview_date', 'outcome', 'rounds_detail', 'tips', 'created_at'),
             'profile_view_logs'  => \App\Models\ProfileViewLog::where('candidate_id', $user->id)
@@ -88,6 +89,12 @@ class AccountService
             'notifications'      => \App\Models\UserNotification::where('user_id', $user->id)
                                        ->select('id', 'type', 'title', 'body', 'read_at', 'created_at'),
         ];
+    }
+
+    /** Models export their fields, not PHP internals (which an array cast would give). */
+    private function plainRow(object $row): array
+    {
+        return $row instanceof \Illuminate\Database\Eloquent\Model ? $row->toArray() : (array) $row;
     }
 
     /**
@@ -104,7 +111,7 @@ class AccountService
         ];
 
         foreach ($this->exportRelations($user) as $key => $query) {
-            $out[$key] = $query->get()->map(fn ($r) => (array) $r)->all();
+            $out[$key] = $query->get()->map($this->plainRow(...))->all();
         }
 
         return $out;
@@ -131,7 +138,7 @@ class AccountService
                 fwrite($out, ',' . json_encode($key) . ':[');
                 $first = true;
                 foreach ($query->cursor() as $row) {
-                    fwrite($out, ($first ? '' : ',') . json_encode((array) $row, JSON_UNESCAPED_SLASHES));
+                    fwrite($out, ($first ? '' : ',') . json_encode($this->plainRow($row), JSON_UNESCAPED_SLASHES));
                     $first = false;
                 }
                 fwrite($out, ']');
@@ -198,6 +205,7 @@ class AccountService
             // Child tables carrying personal data — soft-delete means the FK
             // cascade won't fire, so scrub them explicitly.
             \App\Models\MockInterview::where('user_id', $user->id)->delete();   // transcripts = their own words
+            $user->savedJobs()->detach();                                       // bookmarked jobs
             $user->savedSearches()->delete();                                   // saved job filters
             DB::table('credential_tokens')->where('user_id', $user->id)->delete();
             \App\Models\ProfileViewLog::where('candidate_id', $user->id)->update(['ip_address' => null]);

@@ -35,9 +35,8 @@ class DashboardService
         $acceptedAnswers  = $replies->where('is_accepted', true)->count();
 
         // Global rank position
-        $rankPosition = User::role('candidate')
-            ->where('total_rank_score', '>', $user->total_rank_score)
-            ->count() + 1;
+        $credentials  = app(CredentialService::class);
+        $rankPosition = $credentials->globalRank($user);
 
         // Total candidates for rank context
         $totalCandidates = User::role('candidate')->count();
@@ -89,7 +88,7 @@ class DashboardService
             ],
 
             // Verifiable embeddable rank credential (#2) — token or null (opt-in).
-            'credential_token' => optional(app(CredentialService::class)->activeToken($user))->token,
+            'credential_token' => $credentials->activeToken($user)?->token,
 
             // Verified hire outcomes (#11) — hires a company recorded, awaiting confirmation.
             'pending_hires' => app(HireService::class)->pendingForCandidate($user->id),
@@ -111,9 +110,7 @@ class DashboardService
             'human_score'         => $user->human_score ?? 0,
             'rank_position'       => $rankPosition,
             'total_candidates'    => $totalCandidates,
-            'rank_percentile'     => $totalCandidates > 0
-                ? round((1 - ($rankPosition / $totalCandidates)) * 100)
-                : 0,
+            'rank_percentile'     => $credentials->topPercent($rankPosition, $totalCandidates),
 
             // Forum
             'total_replies'       => $totalReplies,

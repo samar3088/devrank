@@ -1,16 +1,17 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
 import Editor from '@monaco-editor/react';
 import MainLayout from '@/Layouts/MainLayout';
+import { csrfHeaders } from '@/lib/csrf';
+import { toast } from '@/lib/dialog';
 
 export default function QuizAttempt() {
-    const { quiz, attemptId, attemptNumber } = usePage().props;
+    const { quiz, attemptId, attemptNumber, secondsLeft } = usePage().props;
     const questions   = quiz.questions;
-    const totalSeconds = quiz.time_limit_minutes * 60;
 
     const [currentIndex, setCurrentIndex]   = useState(0);
     const [answers, setAnswers]             = useState({});
-    const [timeLeft, setTimeLeft]           = useState(totalSeconds);
+    const [timeLeft, setTimeLeft]           = useState(secondsLeft);
     const [submitting, setSubmitting]       = useState(false);
     const [submitted, setSubmitted]         = useState({});
     const [aiFlagWarning, setAiFlagWarning] = useState(false);
@@ -19,13 +20,13 @@ export default function QuizAttempt() {
 
     const pasteCount        = useRef({});
     const questionStartTime = useRef({});
-    const startedAt         = useRef(Date.now());
+    const finished          = useRef(false);
 
     const currentQ = questions[currentIndex];
 
     // ── Timer ────────────────────────────────────────────────────
     useEffect(() => {
-        if (timeLeft <= 0) { handleSubmitAll(); return; }
+        if (timeLeft <= 0) { finishOnTimeout(); return; }
         const t = setTimeout(() => setTimeLeft(s => s - 1), 1000);
         return () => clearTimeout(t);
     }, [timeLeft]);
@@ -38,6 +39,7 @@ export default function QuizAttempt() {
     // ── Handlers ─────────────────────────────────────────────────
     function setOptionAnswer(questionId, optionId) {
         setAnswers(prev => ({ ...prev, [questionId]: { selectedOptionId: optionId, answerText: null } }));
+        setSubmitted(prev => ({ ...prev, [questionId]: false })); // a changed choice is saved again
     }
 
     function setCodeAnswer(questionId, code) {
@@ -58,7 +60,7 @@ export default function QuizAttempt() {
         try {
             const res = await fetch(`/quiz/attempt/${attemptId}/run`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+                headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
                 body: JSON.stringify({ question_id: currentQ.id, answer_text: code }),
             });
             const data = await res.json();
@@ -70,72 +72,68 @@ export default function QuizAttempt() {
         }
     }
 
-    // ── Submit single question answer ─────────────────────────────
-    async function submitCurrentQuestion() {
-        if (submitted[currentQ.id]) return true;
+    // ── Save one answer ───────────────────────────────────────────
+    async function saveAnswer(question) {
+        const answer = answers[question.id];
+        if (!answer || submitted[question.id]) return true;
 
-        const answer         = answers[currentQ.id] || {};
-        const timeSpent      = Math.round((Date.now() - (questionStartTime.current[currentQ.id] || Date.now())) / 1000);
-        const pasteCountForQ = pasteCount.current[currentQ.id] || 0;
+        const startedAt = questionStartTime.current[question.id] || Date.now();
 
         setSubmitting(true);
         try {
             const res = await fetch(`/quiz/attempt/${attemptId}/answer`, {
                 method:  'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+                headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
                 body: JSON.stringify({
-                    question_id:        currentQ.id,
-                    selected_option_id: answer.selectedOptionId ?? null,
-                    answer_text:        answer.answerText        ?? null,
-                    paste_count:        pasteCountForQ,
-                    time_spent_seconds: timeSpent,
+                    question_id:        question.id,
+                    selected_option_id: answer.selectedOptionId,
+                    answer_text:        answer.answerText,
+                    paste_count:        pasteCount.current[question.id] || 0,
+                    time_spent_seconds: Math.round((Date.now() - startedAt) / 1000),
                 }),
             });
             const data = await res.json();
-            setSubmitted(prev => ({ ...prev, [currentQ.id]: true }));
+            if (!res.ok) throw new Error(data.message);
+            setSubmitted(prev => ({ ...prev, [question.id]: true }));
             if (data.ai_flagged) setAiFlagWarning(true);
             return true;
-        } catch {
+        } catch (e) {
+            toast(e.message || 'Your answer was not saved. Please try again.', 'error');
             return false;
         } finally {
             setSubmitting(false);
         }
     }
 
-    async function goNext() {
-        await submitCurrentQuestion();
-        if (currentIndex < questions.length - 1) setCurrentIndex(i => i + 1);
-    }
-
-    async function goPrev() {
-        setCurrentIndex(i => i - 1);
+    // Every way of leaving a question saves its answer first.
+    async function goTo(index) {
+        if (await saveAnswer(currentQ)) setCurrentIndex(index);
     }
 
     async function handleSubmitAll() {
         if (submitting) return;
-        await submitCurrentQuestion();
+        if (await saveAnswer(currentQ)) finish();
+    }
+
+    // Time ran out: save what is on screen if the server still accepts it, then submit.
+    async function finishOnTimeout() {
+        await saveAnswer(currentQ);
+        finish();
+    }
+
+    function finish() {
+        if (finished.current) return;
+        finished.current = true;
         setSubmitting(true);
-
-        const timeTaken = Math.round((Date.now() - startedAt.current) / 1000);
-        const form      = document.createElement('form');
-        form.method     = 'POST';
-        form.action     = `/quiz/attempt/${attemptId}/complete`;
-
-        const csrf      = Object.assign(document.createElement('input'), { type: 'hidden', name: '_token',             value: getCsrf() });
-        const time      = Object.assign(document.createElement('input'), { type: 'hidden', name: 'time_taken_seconds', value: timeTaken });
-        form.appendChild(csrf);
-        form.appendChild(time);
-        document.body.appendChild(form);
-        form.submit();
+        router.post(`/quiz/attempt/${attemptId}/complete`, {}, {
+            onError:  () => { finished.current = false; },
+            onFinish: () => setSubmitting(false),
+        });
     }
 
     function formatTime(s) {
         const m = Math.floor(s / 60);
         return `${m}:${(s % 60).toString().padStart(2, '0')}`;
-    }
-
-    function getCsrf() {
-        return document.querySelector('meta[name="csrf-token"]')?.content || '';
     }
 
     const answeredCount   = Object.keys(answers).length;
@@ -308,7 +306,7 @@ export default function QuizAttempt() {
 
                     {/* ── Navigation ───────────────────────────── */}
                     <div className="quiz-nav">
-                        <button className="btn btn-ghost" onClick={goPrev} disabled={currentIndex === 0 || submitting}>
+                        <button className="btn btn-ghost" onClick={() => goTo(currentIndex - 1)} disabled={currentIndex === 0 || submitting}>
                             ← Previous
                         </button>
 
@@ -317,7 +315,8 @@ export default function QuizAttempt() {
                             {questions.map((q, i) => (
                                 <button
                                     key={q.id}
-                                    onClick={() => setCurrentIndex(i)}
+                                    disabled={submitting}
+                                    onClick={() => goTo(i)}
                                     style={{
                                         width: 32, height: 32, borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                         border: i === currentIndex ? '2px solid var(--violet-bright)' : '1px solid var(--border)',
@@ -337,7 +336,7 @@ export default function QuizAttempt() {
                         </div>
 
                         {currentIndex < questions.length - 1 ? (
-                            <button className="btn btn-primary pop-on-active" onClick={goNext} disabled={submitting}>
+                            <button className="btn btn-primary pop-on-active" onClick={() => goTo(currentIndex + 1)} disabled={submitting}>
                                 {submitting ? 'Saving…' : 'Next →'}
                             </button>
                         ) : (

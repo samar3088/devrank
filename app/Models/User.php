@@ -85,21 +85,10 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         return $this->hasMany(InterestRequest::class, 'candidate_id');
     }
 
-    // ── Profile View Relations ──────────────────────
-    public function profileViewsMade()
+    // ── Bookmarked jobs (candidate) ─────────────────
+    public function savedJobs()
     {
-        return $this->hasMany(ProfileViewLog::class, 'company_id');
-    }
-
-    public function profileViewsReceived()
-    {
-        return $this->hasMany(ProfileViewLog::class, 'candidate_id');
-    }
-
-    // ── Tag Relations ───────────────────────────────
-    public function suggestedTags()
-    {
-        return $this->hasMany(Tag::class, 'suggested_by');
+        return $this->belongsToMany(JobListing::class, 'saved_jobs', 'user_id', 'jobs_listing_id')->withTimestamps();
     }
 
     // ── Saved job searches (candidate) ──────────────
@@ -109,6 +98,18 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
     }
 
     // ── Helper Methods ──────────────────────────────
+
+    /**
+     * Take rank points away, never below zero. The column is unsigned, so MySQL
+     * rejects "score - points" when it dips under zero, even inside GREATEST().
+     */
+    public static function deductRankPoints(int $userId, int $points): void
+    {
+        static::whereKey($userId)->update([
+            'total_rank_score' => \Illuminate\Support\Facades\DB::raw("GREATEST(total_rank_score, {$points}) - {$points}"),
+        ]);
+    }
+
     public function isAdmin(): bool
     {
         return $this->hasRole(['super_admin', 'sub_admin']);
@@ -127,11 +128,6 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
     public function isCandidate(): bool
     {
         return $this->hasRole('candidate');
-    }
-
-    public function canSendInterest(): bool
-    {
-        return $this->monthly_outreach_sent < config('devrank.limits.monthly_outreach', 10);
     }
 
     public function canApplyToJob(): bool

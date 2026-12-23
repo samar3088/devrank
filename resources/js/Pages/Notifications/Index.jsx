@@ -1,10 +1,6 @@
 import { Head, usePage, router, Link } from '@inertiajs/react';
 import MainLayout from '@/Layouts/MainLayout';
-
-function getCookie(name) {
-    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
-    return m ? decodeURIComponent(m[1]) : '';
-}
+import { csrfHeaders } from '@/lib/csrf';
 
 function timeAgo(iso) {
     const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
@@ -27,7 +23,7 @@ export default function NotificationsIndex() {
         try {
             await fetch(url, {
                 method: 'POST',
-                headers: { 'X-XSRF-TOKEN': getCookie('XSRF-TOKEN'), Accept: 'application/json' },
+                headers: csrfHeaders(),
                 credentials: 'same-origin',
             });
         } catch { /* ignore */ }

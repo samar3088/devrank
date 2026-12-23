@@ -6,6 +6,12 @@ return [
         'monthly_job_posts' => 5,
         'monthly_outreach' => 10,
         'max_tags_per_topic' => 10,
+        // Replies per day that earn points; later ones are posted without points.
+        'daily_rewarded_replies' => 10,
+        // Interview reviews: per person per day, and days before the same person
+        // can review the same company again.
+        'daily_reviews' => 3,
+        'review_cooldown_days' => 180,
     ],
 
     'jobs' => [

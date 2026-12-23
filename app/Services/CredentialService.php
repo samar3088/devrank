@@ -76,6 +76,12 @@ class CredentialService
             ->count() + 1;
     }
 
+    /** Rank as "top X%": first of 40 is the top 3%, last is the top 100%. */
+    public function topPercent(int $rank, int $total): int
+    {
+        return $total > 0 ? min(100, (int) ceil($rank / $total * 100)) : 0;
+    }
+
     /**
      * Everything the public verify page shows — already-public data only
      * (no email/phone/resume/links). Also used to feed badge values.
@@ -103,7 +109,7 @@ class CredentialService
             ],
             'rank'            => $rank,
             'total'           => $total,
-            'percentile'      => $total > 0 ? max(1, (int) round((1 - $rank / $total) * 100)) : 0,
+            'percentile'      => $this->topPercent($rank, $total),
             'score'           => (int) $user->total_rank_score,
             'human_score'     => (float) $user->human_score,
             'ai_enabled'      => (bool) config('devrank.ai.enabled'),

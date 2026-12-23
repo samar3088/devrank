@@ -35,6 +35,9 @@ class JobBoardController extends Controller
         return Inertia::render('JobBoard/Index', [
             'jobs' => $jobs,
             'tags' => $tags,
+            'savedJobIds' => $request->user()?->isCandidate()
+                ? $request->user()->savedJobs()->whereIn('jobs_listing.id', $jobs->pluck('id'))->pluck('jobs_listing.id')
+                : [],
             'filters' => [
                 'search' => $request->input('search', ''),
                 'job_type' => $jobType,
@@ -56,10 +59,12 @@ class JobBoardController extends Controller
         $hasApplied = false;
         $canApply = false;
         $shareable = null;
+        $isSaved = false;
 
         if (auth()->check() && auth()->user()->isCandidate()) {
             $hasApplied = $this->jobService->hasApplied(auth()->id(), $job->id);
             $canApply = auth()->user()->canApplyToJob();
+            $isSaved = auth()->user()->savedJobs()->whereKey($job->id)->exists();
 
             // Which contact fields the candidate actually has, so the apply form
             // only offers the ones worth sharing.
@@ -78,6 +83,7 @@ class JobBoardController extends Controller
             'job' => $job,
             'hasApplied' => $hasApplied,
             'canApply' => $canApply,
+            'isSaved' => $isSaved,
             'shareable' => $shareable,
         ]);
     }

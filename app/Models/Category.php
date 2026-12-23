@@ -34,11 +34,6 @@ class Category extends Model
         return $this->hasMany(Topic::class);
     }
 
-    public function activeTopics()
-    {
-        return $this->hasMany(Topic::class)->where('status', 'open');
-    }
-
     public function scopeActive($query)
     {
         return $query->where('is_active', true);

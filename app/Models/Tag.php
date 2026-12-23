@@ -33,11 +33,6 @@ class Tag extends Model
         return $this->belongsTo(User::class, 'suggested_by');
     }
 
-    public function approvedBy()
-    {
-        return $this->belongsTo(User::class, 'approved_by');
-    }
-
     public function topics()
     {
         return $this->belongsToMany(Topic::class, 'topic_tag');

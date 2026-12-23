@@ -8,6 +8,7 @@ use App\Models\Reply;
 use App\Models\Tag;
 use App\Models\Topic;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class ForumService
@@ -27,11 +28,13 @@ class ForumService
     // ── Tags ─────────────────────────────────────────────────────
     public function getTrendingTags(int $limit = 10)
     {
-        return Tag::where('status', 'approved')
+        // Counting every tagged topic is slow and the order changes slowly: refresh every 10 minutes.
+        return Cache::remember("forum.trending-tags.{$limit}", 600, fn () => Tag::where('status', 'approved')
             ->withCount('topics')
             ->orderByDesc('topics_count')
             ->limit($limit)
-            ->get(['id', 'name', 'slug']);
+            ->get(['id', 'name', 'slug'])
+            ->toArray());
     }
 
     public function getApprovedTags(int $limit = 50)
@@ -194,22 +197,23 @@ class ForumService
     private function deductPoints(int $userId, int $points): void
     {
         if ($points !== 0) {
-            // GREATEST guards against a negative total_rank_score
-            User::where('id', $userId)->update([
-                'total_rank_score' => \DB::raw('GREATEST(total_rank_score - ' . (int) $points . ', 0)'),
-            ]);
+            User::deductRankPoints($userId, $points);
         }
     }
 
     // ── Create reply ─────────────────────────────────────────────
     public function createReply(User $user, int $topicId, array $data): Reply
     {
-        $reply = Reply::create([
+        $topic = Topic::findOrFail($topicId);
+
+        $reply = new Reply([
             'topic_id' => $topicId,
             'user_id'  => $user->id,
             'body'     => app(HtmlSanitizer::class)->clean($data['body']),
             'status'   => 'visible',
         ]);
+        $reply->points_awarded = $this->replyPoints($user, $topic);
+        $reply->save();
 
         // Update topic cached counters
         Topic::where('id', $topicId)->update([
@@ -218,23 +222,37 @@ class ForumService
         ]);
 
         // Award rank points for contributing an answer
-        $this->awardPoints($user->id, config('devrank.points.reply_posted', 5));
+        $this->awardPoints($user->id, $reply->points_awarded);
 
         // Notify the topic owner that someone answered their question
-        $topic = Topic::find($topicId);
-        if ($topic) {
-            app(NotificationService::class)->notify(
-                user:    $topic->user_id,
-                type:    'new_reply',
-                title:   $user->name . ' answered your question',
-                body:    \Illuminate\Support\Str::limit($topic->title, 100),
-                url:     '/forum/' . $topic->slug,
-                icon:    '💬',
-                actorId: $user->id,
-            );
-        }
+        app(NotificationService::class)->notify(
+            user:    $topic->user_id,
+            type:    'new_reply',
+            title:   $user->name . ' answered your question',
+            body:    Str::limit($topic->title, 100),
+            url:     '/forum/' . $topic->slug,
+            icon:    '💬',
+            actorId: $user->id,
+        );
 
         return $reply;
+    }
+
+    /** Points for a new reply: none on your own topic or past the daily limit. */
+    private function replyPoints(User $user, Topic $topic): int
+    {
+        if ($topic->user_id === $user->id) {
+            return 0;
+        }
+
+        $rewardedToday = Reply::where('user_id', $user->id)
+            ->where('created_at', '>=', today())
+            ->where('points_awarded', '>', 0)
+            ->count();
+
+        return $rewardedToday < config('devrank.limits.daily_rewarded_replies', 10)
+            ? (int) config('devrank.points.reply_posted', 5)
+            : 0;
     }
 
     // ── Update reply ─────────────────────────────────────────────
@@ -247,7 +265,7 @@ class ForumService
     public function deleteReply(Reply $reply): void
     {
         // Reverse the rank points this reply earned (posting + accepted answer)
-        $this->deductPoints($reply->user_id, config('devrank.points.reply_posted', 5));
+        $this->deductPoints($reply->user_id, $reply->points_awarded);
         if ($reply->is_accepted) {
             $this->deductPoints($reply->user_id, config('devrank.points.answer_accepted', 50));
         }
@@ -255,7 +273,7 @@ class ForumService
         $reply->delete();
 
         Topic::where('id', $reply->topic_id)->update([
-            'replies_count' => \DB::raw('GREATEST(replies_count - 1, 0)'),
+            'replies_count' => \DB::raw('GREATEST(replies_count, 1) - 1'),
         ]);
     }
 
@@ -311,8 +329,7 @@ class ForumService
 
             // Remove rank points from reply author (not self-like)
             if ($reply->user_id !== $user->id) {
-                User::where('id', $reply->user_id)
-                    ->decrement('total_rank_score', config('devrank.points.like_received', 10));
+                $this->deductPoints($reply->user_id, config('devrank.points.like_received', 10));
             }
 
             return ['liked' => false, 'count' => $reply->likes_count];
@@ -327,8 +344,7 @@ class ForumService
 
         // Award rank points to reply author (not self-like)
         if ($reply->user_id !== $user->id) {
-            User::where('id', $reply->user_id)
-                ->increment('total_rank_score', config('devrank.points.like_received', 10));
+            $this->awardPoints($reply->user_id, config('devrank.points.like_received', 10));
         }
 
         return ['liked' => true, 'count' => $reply->likes_count];

@@ -3,10 +3,11 @@ import { useState } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
 import { FullFooter } from '@/Components/Footer';
 import CountUp from '@/Components/CountUp';
+import SaveJobButton from '@/Components/SaveJobButton';
 import { promptDialog } from '@/lib/dialog';
 
 export default function JobsIndex() {
-    const { jobs, tags, filters, auth } = usePage().props;
+    const { jobs, tags, filters, auth, savedJobIds } = usePage().props;
     const [search, setSearch] = useState(filters?.search || '');
 
     function handleSearch(e) {
@@ -246,6 +247,9 @@ export default function JobsIndex() {
                                             <div className="pub-job-salary">{formatSalary(job.salary_min, job.salary_max, job.salary_currency)}</div>
                                         )}
                                         <Link href={`/jobs/${job.slug}`} className="btn-sm btn-primary-sm">Apply Now</Link>
+                                        {auth?.user?.roles?.includes('candidate') && (
+                                            <SaveJobButton jobId={job.id} saved={savedJobIds.includes(job.id)} className="btn-sm btn-outline-sm" />
+                                        )}
                                         <span className="pub-job-applicants"><CountUp end={job.applications_count} /> applicants</span>
                                     </div>
                                 </div>

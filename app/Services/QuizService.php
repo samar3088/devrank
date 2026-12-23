@@ -129,13 +129,15 @@ class QuizService
         $completedCount = $completed->count();
         $maxAttempts    = $quiz->max_attempts;
         $bestAttempt    = $completed->sortByDesc('score')->first();
+        $closedReason   = $quiz->closedReason();
 
         return [
             'attempts'        => $attempts->values(),
             'completed_count' => $completedCount,
             'max_attempts'    => $maxAttempts,
             'remaining'       => $maxAttempts === 0 ? null : max(0, $maxAttempts - $completedCount),
-            'can_attempt'     => $maxAttempts === 0 || $completedCount < $maxAttempts,
+            'can_attempt'     => ! $closedReason && ($maxAttempts === 0 || $completedCount < $maxAttempts),
+            'closed_reason'   => $closedReason,
             'in_progress'     => $inProgress,
             'best_attempt'    => $bestAttempt,
             'best_score'      => $bestAttempt?->score ?? 0,
@@ -143,32 +145,49 @@ class QuizService
         ];
     }
 
-    public function getExistingAttempt(int $userId, int $quizId): ?QuizAttempt
-    {
-        return QuizAttempt::where('user_id', $userId)
-            ->where('quiz_id', $quizId)
-            ->latest()
-            ->first();
-    }
-
     // ── Start a new attempt ──────────────────────────────────────
     /**
      * Rules:
-     *  - Resume any in_progress attempt (never create a second in_progress)
+     *  - Resume an in_progress attempt that still has time; close one that ran out
+     *  - A challenge can only be started between its dates
      *  - max_attempts = 0 → unlimited
      *  - max_attempts = N → block if completed_count >= N
      *  - Record attempt_number and previous_best_score for delta ranking
      */
     public function startAttempt(User $user, Quiz $quiz): array
     {
+        $open = QuizAttempt::where('user_id', $user->id)
+            ->where('quiz_id', $quiz->id)
+            ->where('status', 'in_progress')
+            ->first()?->setRelation('quiz', $quiz);
+
+        if ($open && ! $open->isExpired()) {
+            return ['attempt' => $open, 'error' => null];
+        }
+        if ($open) {
+            $this->completeAttempt($open);
+        }
+
+        if ($reason = $quiz->closedReason()) {
+            return ['attempt' => null, 'error' => $reason];
+        }
+
+        // The lock makes a double click on Start wait instead of failing.
+        return DB::transaction(function () use ($user, $quiz) {
+            User::whereKey($user->id)->lockForUpdate()->first(['id']);
+
+            return $this->createAttempt($user, $quiz);
+        });
+    }
+
+    private function createAttempt(User $user, Quiz $quiz): array
+    {
         $allAttempts = QuizAttempt::where('user_id', $user->id)
             ->where('quiz_id', $quiz->id)
-            ->get();
+            ->get(['id', 'status', 'score', 'attempt_number', 'started_at', 'quiz_id', 'user_id']);
 
-        // Resume existing in_progress
-        $inProgress = $allAttempts->firstWhere('status', 'in_progress');
-        if ($inProgress) {
-            return ['attempt' => $inProgress, 'error' => null];
+        if ($open = $allAttempts->firstWhere('status', 'in_progress')) {
+            return ['attempt' => $open->setRelation('quiz', $quiz), 'error' => null];
         }
 
         $completedCount = $allAttempts->where('status', 'completed')->count();
@@ -188,13 +207,13 @@ class QuizService
         $attempt = QuizAttempt::create([
             'user_id'             => $user->id,
             'quiz_id'             => $quiz->id,
-            'attempt_number'      => $completedCount + 1,
+            'attempt_number'      => (int) $allAttempts->max('attempt_number') + 1,
             'status'              => 'in_progress',
             'previous_best_score' => $bestScore ?? null,
             'started_at'          => now(),
         ]);
 
-        return ['attempt' => $attempt, 'error' => null];
+        return ['attempt' => $attempt->setRelation('quiz', $quiz), 'error' => null];
     }
 
     // ── Submit one answer ────────────────────────────────────────
@@ -208,17 +227,17 @@ class QuizService
     ): QuizAnswer {
         $question = QuizQuestion::with('options')->findOrFail($questionId);
 
-        $existing = QuizAnswer::where('attempt_id', $attempt->id)
-            ->where('question_id', $questionId)
-            ->first();
-
-        if ($existing) return $existing;
-
+        // Multiple choice can be changed until the quiz is submitted.
         if ($question->isMcq()) {
             return $this->gradeMcq($attempt, $question, $selectedOptionId, $timeSpentSeconds);
         }
 
-        return $this->gradeCoding($attempt, $question, $answerText, $pasteCount, $timeSpentSeconds);
+        // Code is graded once: each run costs a sandbox or AI call.
+        $existing = QuizAnswer::where('attempt_id', $attempt->id)
+            ->where('question_id', $questionId)
+            ->first();
+
+        return $existing ?? $this->gradeCoding($attempt, $question, $answerText, $pasteCount, $timeSpentSeconds);
     }
 
     // ── Complete attempt + update rankings ───────────────────────
@@ -230,8 +249,8 @@ class QuizService
      *
      * Attempt 2+ on a quiz (when max_attempts > 1):
      *   → Calculate points for THIS attempt as if it were standalone
-     *   → Find points awarded on the previous BEST attempt
-     *   → Delta = points_this_attempt - best_previous_points
+     *   → Add up everything earlier attempts were awarded (= the best so far)
+     *   → Delta = points_this_attempt - already_awarded
      *   → If delta > 0: award delta to total_rank_score (improvement)
      *   → If delta <= 0: award 0 (no rank change, score didn't improve)
      *
@@ -241,10 +260,27 @@ class QuizService
      * always equals exactly what they would have earned on their best attempt.
      * Retaking cannot decrease rank. Retaking can only improve rank if score improves.
      */
-    public function completeAttempt(QuizAttempt $attempt, int $timeTakenSeconds): QuizAttempt
+    public function completeAttempt(QuizAttempt $attempt): QuizAttempt
     {
         if ($attempt->isCompleted()) return $attempt;
 
+        // Lock the row so two submissions at once cannot both be counted.
+        $completed = DB::transaction(function () use ($attempt) {
+            $locked = QuizAttempt::with('quiz')->lockForUpdate()->findOrFail($attempt->id);
+
+            return $locked->isInProgress() ? $this->gradeAttempt($locked) : null;
+        });
+
+        if ($completed) {
+            $this->afterCompletion($completed);
+        }
+
+        return $attempt->fresh();
+    }
+
+    /** Score a locked attempt and bank any improvement in points. */
+    private function gradeAttempt(QuizAttempt $attempt): QuizAttempt
+    {
         $answers    = $attempt->answers()->with('question')->get();
         $totalScore = $answers->sum('marks_awarded');
         // Coding disabled → denominator is MCQ marks only (coding wasn't shown).
@@ -261,47 +297,47 @@ class QuizService
         // Delta: only award improvement over previous best
         $rankPointsToAward = $this->calculateDeltaPoints($attempt, $pointsThisAttempt);
 
-        DB::transaction(function () use (
-            $attempt, $totalScore, $percentage, $passed,
-            $timeTakenSeconds, $aiFlagged, $rankPointsToAward
-        ) {
-            $attempt->update([
-                'status'              => 'completed',
-                'score'               => $totalScore,
-                'percentage'          => $percentage,
-                'passed'              => $passed,
-                'time_taken_seconds'  => $timeTakenSeconds,
-                'ai_flagged'          => $aiFlagged,
-                'rank_points_awarded' => $rankPointsToAward,
-                'completed_at'        => now(),
-            ]);
+        $attempt->update([
+            'status'              => 'completed',
+            'score'               => $totalScore,
+            'percentage'          => $percentage,
+            'passed'              => $passed,
+            'time_taken_seconds'  => $attempt->quiz->time_limit_minutes * 60 - $attempt->secondsLeft(),
+            'ai_flagged'          => $aiFlagged,
+            'rank_points_awarded' => $rankPointsToAward,
+            'completed_at'        => now(),
+        ]);
 
-            // Only increment rank by the improvement delta
-            if ($rankPointsToAward > 0) {
-                User::where('id', $attempt->user_id)
-                    ->increment('total_rank_score', $rankPointsToAward);
-            }
-        });
+        // Only increment rank by the improvement delta
+        if ($rankPointsToAward > 0) {
+            User::where('id', $attempt->user_id)
+                ->increment('total_rank_score', $rankPointsToAward);
+        }
 
+        return $attempt;
+    }
+
+    /** Scores and the notification that follow a finished attempt. */
+    private function afterCompletion(QuizAttempt $attempt): void
+    {
         // Recompute the candidate's quiz-integrity score from their coding answers
         app(ScoreService::class)->updateHumanScore($attempt->user_id);
 
         // If this was a weekly challenge, update the candidate's season score.
-        app(SeasonService::class)->awardForAttempt($attempt->fresh('quiz'));
+        app(SeasonService::class)->awardForAttempt($attempt);
 
         // Notify the candidate of their result
-        if ($passed || $rankPointsToAward > 0) {
+        $points = $attempt->rank_points_awarded;
+        if ($attempt->passed || $points > 0) {
             app(NotificationService::class)->notify(
                 user:  $attempt->user_id,
                 type:  'quiz_passed',
-                title: ($passed ? 'You passed ' : 'You completed ') . $attempt->quiz->title,
-                body:  'Scored ' . $percentage . '%' . ($rankPointsToAward > 0 ? ' · +' . $rankPointsToAward . ' pts' : ''),
+                title: ($attempt->passed ? 'You passed ' : 'You completed ') . $attempt->quiz->title,
+                body:  'Scored ' . $attempt->percentage . '%' . ($points > 0 ? ' · +' . $points . ' pts' : ''),
                 url:   '/quiz/result/' . $attempt->id,
-                icon:  $passed ? '🏆' : '📝',
+                icon:  $attempt->passed ? '🏆' : '📝',
             );
         }
-
-        return $attempt->fresh();
     }
 
     // ── Result page data ─────────────────────────────────────────
@@ -338,19 +374,15 @@ class QuizService
     // ── Private: delta ranking ───────────────────────────────────
     private function calculateDeltaPoints(QuizAttempt $attempt, int $pointsThisAttempt): int
     {
-        // First attempt — no history, award full points
-        if ($attempt->attempt_number === 1 || $attempt->previous_best_score === null) {
-            return $pointsThisAttempt;
-        }
-
-        // Find the highest rank_points_awarded on any previous completed attempt
-        $bestPreviousPoints = QuizAttempt::where('user_id', $attempt->user_id)
+        // Each attempt stores only the points it ADDED, so their sum is what the
+        // best attempt so far was worth.
+        $alreadyAwarded = (int) QuizAttempt::where('user_id', $attempt->user_id)
             ->where('quiz_id', $attempt->quiz_id)
             ->where('status', 'completed')
             ->where('id', '!=', $attempt->id)
-            ->max('rank_points_awarded') ?? 0;
+            ->sum('rank_points_awarded');
 
-        return max(0, $pointsThisAttempt - $bestPreviousPoints);
+        return max(0, $pointsThisAttempt - $alreadyAwarded);
     }
 
     // ── Private: MCQ grading ─────────────────────────────────────
@@ -364,9 +396,10 @@ class QuizService
         $isCorrect     = $selectedOptionId && $correctOption
                          && $selectedOptionId === $correctOption->id;
 
-        return QuizAnswer::create([
+        return QuizAnswer::updateOrCreate([
             'attempt_id'         => $attempt->id,
             'question_id'        => $question->id,
+        ], [
             'selected_option_id' => $selectedOptionId,
             'is_correct'         => $isCorrect,
             'marks_awarded'      => $isCorrect ? $question->marks : 0,

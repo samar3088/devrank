@@ -90,21 +90,6 @@ export default function Register({ status }) {
                                 <div className="auth-feature-desc">Top-ranked candidates receive outreach from companies — without applying first.</div>
                             </div>
                         </div>
-
-                        <div className="auth-stat-row">
-                            <div>
-                                <div className="auth-stat-val">24K+</div>
-                                <div className="auth-stat-lbl">Developers</div>
-                            </div>
-                            <div>
-                                <div className="auth-stat-val">1,340</div>
-                                <div className="auth-stat-lbl">Companies</div>
-                            </div>
-                            <div>
-                                <div className="auth-stat-val">98%</div>
-                                <div className="auth-stat-lbl">Human Score</div>
-                            </div>
-                        </div>
                     </div>
 
                     <div className="auth-copyright">© 2026 DevRank. All rights reserved.</div>

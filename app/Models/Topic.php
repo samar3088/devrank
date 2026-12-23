@@ -63,11 +63,6 @@ class Topic extends Model
         return $this->morphMany(Like::class, 'likeable');
     }
 
-    public function acceptedReply()
-    {
-        return $this->hasOne(Reply::class)->where('is_accepted', true);
-    }
-
     public function scopeOpen($query)
     {
         return $query->where('status', 'open');

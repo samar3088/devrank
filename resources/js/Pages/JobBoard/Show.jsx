@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { toast, copyToClipboard } from '@/lib/dialog';
 import MainLayout from '@/Layouts/MainLayout';
 import LoadingButton from '@/Components/LoadingButton';
+import SaveJobButton from '@/Components/SaveJobButton';
 import CountUp from '@/Components/CountUp';
 import { FullFooter } from '@/Components/Footer';
 
 export default function JobShow() {
-    const { job, auth, hasApplied, canApply, flash, shareable } = usePage().props;
+    const { job, auth, hasApplied, canApply, isSaved, flash, shareable } = usePage().props;
 
     function getInitials(name) {
         if (!name) return '?';
@@ -163,7 +164,9 @@ export default function JobShow() {
                             <Link href="/account" className="apply-btn-full">Log In to Apply</Link>
                         )}
 
-                        <button className="save-btn-full">🔖 Save Job</button>
+                        {auth?.user?.roles?.includes('candidate') && (
+                            <SaveJobButton jobId={job.id} saved={isSaved} className="save-btn-full" />
+                        )}
                         <hr className="apply-divider" />
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

@@ -134,6 +134,11 @@ class ForumController extends Controller
         abort_unless($topic->user_id === $request->user()->id, 403);
         abort_unless($reply->topic_id === $topic->id, 422);
 
+        // An own answer accepted before this rule can still be un-accepted.
+        if ($reply->user_id === $topic->user_id && ! $reply->is_accepted) {
+            return back()->with('error', 'You cannot accept your own answer.');
+        }
+
         $this->forumService->acceptReply($topic, $reply);
 
         return back()->with('success', 'Answer marked as accepted.');

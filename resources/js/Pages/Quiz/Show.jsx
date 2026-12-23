@@ -160,8 +160,8 @@ export default function QuizShow() {
                             {quiz.max_attempts === 0
                                 ? 'This quiz has unlimited attempts.'
                                 : quiz.max_attempts === 1
-                                    ? 'This quiz can only be attempted <strong>once</strong>. There are no retakes.'
-                                    : `This quiz allows up to <strong>${quiz.max_attempts} attempts</strong>.`
+                                    ? 'This quiz can only be attempted once. There are no retakes.'
+                                    : `This quiz allows up to ${quiz.max_attempts} attempts.`
                             }
                             {quiz.max_attempts > 1 && ' Only your improvement over your previous best score earns additional rank points.'}
                         </li>
@@ -216,7 +216,7 @@ function AttemptCTA({ user, isCandidate, summary, starting, onStart }) {
         return (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span style={{ padding: '10px 20px', background: 'var(--surface2)', borderRadius: 'var(--r)', fontSize: 13, color: 'var(--text3)', border: '1px solid var(--border)' }}>
-                    ✗ All attempts used
+                    {summary.closed_reason ?? '✗ All attempts used'}
                 </span>
                 {summary.best_attempt && (
                     <Link href={`/quiz/result/${summary.best_attempt.id}`} className="btn btn-ghost" style={{ fontSize: 13 }}>

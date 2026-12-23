@@ -65,22 +65,6 @@ class AiScoringService
         ];
     }
 
-    /**
-     * Score an MCQ answer — no AI detection needed, just mark correct/wrong.
-     * Included here for a unified interface.
-     */
-    public function scoreMcqAnswer(int $selectedOptionId, int $correctOptionId): array
-    {
-        $isCorrect = $selectedOptionId === $correctOptionId;
-        return [
-            'is_correct' => $isCorrect,
-            'ai_score'   => 0.0,
-            'ai_flagged' => false,
-            'quality'    => $isCorrect ? 10.0 : 0.0,
-            'feedback'   => '',
-        ];
-    }
-
     // ── Private helpers ──────────────────────────────────────────
 
     /**

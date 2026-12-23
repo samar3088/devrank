@@ -52,6 +52,11 @@ export default function ForumTopic() {
             <div className="profile-container">
 
                 {/* Flash */}
+                {flash?.error && (
+                    <div role="alert" className="flash-error">
+                        {flash.error}
+                    </div>
+                )}
                 {flash?.success && (
                     <div style={{ background: 'color-mix(in srgb, var(--emerald) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--emerald) 30%, transparent)', borderRadius: 'var(--r)', padding: '12px 16px', marginBottom: 20, fontSize: 13, color: 'var(--emerald)' }}>
                         {flash.success}

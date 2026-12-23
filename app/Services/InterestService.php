@@ -65,6 +65,10 @@ class InterestService
             return ['success' => false, 'message' => 'Invalid request.'];
         }
 
+        if (! $candidate->isCandidate() || ! $candidate->is_active) {
+            return ['success' => false, 'message' => 'You can only contact active candidates.'];
+        }
+
         // Already sent (any status)
         $exists = InterestRequest::where('company_id', $company->id)
             ->where('candidate_id', $candidate->id)

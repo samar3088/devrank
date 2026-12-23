@@ -41,6 +41,24 @@ class InterviewService
             ->withQueryString();
     }
  
+    /** Why this person cannot review this company now, or null when they can. */
+    public function reviewRefusal(User $user, string $companyName): ?string
+    {
+        $reviews = InterviewReview::where('user_id', $user->id);
+
+        $days = (int) config('devrank.limits.review_cooldown_days', 180);
+        if ((clone $reviews)->where('company_name', $companyName)->where('created_at', '>', now()->subDays($days))->exists()) {
+            return "You have already reviewed this company. You can review it again {$days} days after your last review.";
+        }
+
+        $daily = (int) config('devrank.limits.daily_reviews', 3);
+        if ($reviews->where('created_at', '>=', today())->count() >= $daily) {
+            return "You can post up to {$daily} reviews a day. Please come back tomorrow.";
+        }
+
+        return null;
+    }
+
     public function createReview(User $user, array $data): InterviewReview
     {
         $review = InterviewReview::create([
@@ -74,11 +92,13 @@ class InterviewService
         // Reverse the contribution reward (floored at 0).
         $points = (int) config('devrank.points.interview_review', 15);
         if ($points > 0) {
-            User::where('id', $review->user_id)
-                ->update(['total_rank_score' => \DB::raw("GREATEST(total_rank_score - {$points}, 0)")]);
+            User::deductRankPoints($review->user_id, $points);
         }
 
         $review->delete();
+
+        // The review no longer counts towards the company's trust score.
+        app(ScoreService::class)->updateTrustScoreForCompany($review->company_name);
     }
 
     /**
@@ -126,24 +146,27 @@ class InterviewService
  
     public function getStats(): array
     {
-        $total = InterviewReview::visible()->count();
-        $selected = InterviewReview::visible()->where('outcome', 'selected')->count();
-        $rejected = InterviewReview::visible()->where('outcome', 'rejected')->count();
-        $ghosted  = InterviewReview::visible()->where('outcome', 'ghosted')->count();
-        $companies = InterviewReview::visible()->distinct('company_name')->count('company_name');
-        $avgDifficulty = round((float) InterviewReview::visible()->avg('difficulty_rating'), 1);
+        $row = InterviewReview::visible()->toBase()->selectRaw("
+            COUNT(*) as total,
+            COUNT(DISTINCT company_name) as companies,
+            AVG(difficulty_rating) as difficulty,
+            SUM(outcome = 'selected') as selected,
+            SUM(outcome = 'rejected') as rejected,
+            SUM(outcome = 'ghosted') as ghosted
+        ")->first();
 
-        $pct = fn ($n) => $total > 0 ? round($n / $total * 100) : 0;
+        $total = (int) $row->total;
+        $pct   = fn ($n) => $total > 0 ? round($n / $total * 100) : 0;
 
         return [
             'total'           => $total,
-            'companies'       => $companies,
-            'avg_difficulty'  => $avgDifficulty,
-            'selection_rate'  => $pct($selected),
+            'companies'       => (int) $row->companies,
+            'avg_difficulty'  => round((float) $row->difficulty, 1),
+            'selection_rate'  => $pct($row->selected),
             'distribution'    => [
-                'selected' => $pct($selected),
-                'rejected' => $pct($rejected),
-                'ghosted'  => $pct($ghosted),
+                'selected' => $pct($row->selected),
+                'rejected' => $pct($row->rejected),
+                'ghosted'  => $pct($row->ghosted),
             ],
         ];
     }

@@ -47,6 +47,10 @@ class InterviewController extends Controller
             'tips'                        => ['nullable', 'string', 'max:1000'],
         ]);
  
+        if ($refusal = $this->interviewService->reviewRefusal($request->user(), $validated['company_name'])) {
+            return back()->withErrors(['company_name' => $refusal]);
+        }
+
         $this->interviewService->createReview($request->user(), $validated);
  
         return redirect()->route('interviews.index')

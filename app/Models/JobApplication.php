@@ -46,9 +46,4 @@ class JobApplication extends Model
     {
         return $this->hasOne(HireOutcome::class, 'job_application_id');
     }
-
-    public function scopeByStatus($query, string $status)
-    {
-        return $query->where('status', $status);
-    }
 }

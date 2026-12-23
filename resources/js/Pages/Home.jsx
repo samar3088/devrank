@@ -247,7 +247,7 @@ export default function Home() {
                     <div className="cta-banner hover-sheen" data-reveal="scale">
                         <span className="section-eyebrow" style={{marginBottom:'16px'}}>Start Today — Free</span>
                         <h2>Ready to Build Your Real Rank?</h2>
-                        <p>Join 24,000+ developers who are getting hired based on what they know, not just what's on their CV.</p>
+                        <p>Join developers who are getting hired based on what they know, not just what's on their CV.</p>
                         <div className="cta-buttons">
                             <Link href="/account" className="btn-hero btn-hero-primary pop-on-active">Join as Developer</Link>
                             <Link href="/account" className="btn-hero btn-hero-outline pop-on-active">Hire on DevRank</Link>

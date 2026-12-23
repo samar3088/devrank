@@ -138,7 +138,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/forum/reply/{reply}',        [ForumController::class, 'destroyReply'])->name('forum.reply.destroy');
         Route::post('/forum/{topic}/accept/{reply}', [ForumController::class, 'acceptReply'])->name('forum.accept');
         Route::post('/forum/reply/{reply}/like',     [ForumController::class, 'toggleLike'])->name('forum.like');
+        // Own details
+        Route::get('/candidate/profile', [\App\Http\Controllers\CandidateProfileController::class, 'edit'])->name('candidate.profile.edit');
+        Route::put('/candidate/profile', [\App\Http\Controllers\CandidateProfileController::class, 'update'])->name('candidate.profile.update');
         // Jobs
+        Route::get('/saved-jobs',         [\App\Http\Controllers\SavedJobController::class, 'index'])->name('saved-jobs.index');
+        Route::post('/jobs/{job}/save',   [\App\Http\Controllers\SavedJobController::class, 'store'])->whereNumber('job')->name('jobs.save');
+        Route::delete('/jobs/{job}/save', [\App\Http\Controllers\SavedJobController::class, 'destroy'])->whereNumber('job')->name('jobs.unsave');
         Route::post('/jobs/{job}/apply', [JobBoardController::class, 'apply'])->middleware('throttle:20,1')->name('jobs.apply');
         // Interests
         Route::get('/interests',                            [InterestController::class, 'candidateIndex'])->name('interests.candidate');

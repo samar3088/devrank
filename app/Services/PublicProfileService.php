@@ -73,9 +73,7 @@ class PublicProfileService
         $tagRankings = $this->getCandidateTagRankings($userId);
 
         // Global rank position
-        $rankPosition = User::role('candidate')
-            ->where('total_rank_score', '>', $user->total_rank_score)
-            ->count() + 1;
+        $rankPosition = app(CredentialService::class)->globalRank($user);
 
         return [
             'user'             => $user,

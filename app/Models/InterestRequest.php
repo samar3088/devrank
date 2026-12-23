@@ -40,11 +40,6 @@ class InterestRequest extends Model
         return $this->belongsTo(User::class, 'candidate_id');
     }
 
-    public function profileViewLog()
-    {
-        return $this->hasOne(ProfileViewLog::class);
-    }
-
     public function scopePending($query)
     {
         return $query->where('status', 'pending');

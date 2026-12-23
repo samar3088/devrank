@@ -64,19 +64,4 @@ class HireOutcome extends Model
     {
         return $query->where('status', 'pending');
     }
-
-    /**
-     * Offered salary normalised to a yearly figure (monthly × 12), or null when
-     * no figure was captured. Used for salary-transparency aggregation.
-     */
-    public function annualisedSalary(): ?int
-    {
-        if ($this->offered_salary === null) {
-            return null;
-        }
-
-        return $this->salary_period === 'monthly'
-            ? $this->offered_salary * 12
-            : $this->offered_salary;
-    }
 }

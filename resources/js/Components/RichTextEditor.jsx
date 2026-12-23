@@ -5,18 +5,14 @@ import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import { useEffect, useRef, useState } from 'react';
 import { promptDialog } from '@/lib/dialog';
-
-function getCookie(name) {
-    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
-    return m ? decodeURIComponent(m[1]) : '';
-}
+import { csrfHeaders } from '@/lib/csrf';
 
 async function uploadImage(file) {
     const fd = new FormData();
     fd.append('image', file);
     const res = await fetch('/forum/upload-image', {
         method: 'POST',
-        headers: { 'X-XSRF-TOKEN': getCookie('XSRF-TOKEN'), Accept: 'application/json' },
+        headers: csrfHeaders(),
         body: fd,
         credentials: 'same-origin',
     });

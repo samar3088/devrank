@@ -34,13 +34,15 @@ class Quiz extends Model
         return $this->belongsTo(Season::class);
     }
 
-    /** Is this challenge currently open for attempts? */
-    public function challengeLive(): bool
+    /** Why a challenge cannot be started right now, or null when it can. */
+    public function closedReason(): ?string
     {
-        return $this->is_challenge
-            && $this->status === 'published'
-            && (! $this->challenge_starts_at || $this->challenge_starts_at->lte(now()))
-            && (! $this->challenge_ends_at   || $this->challenge_ends_at->gte(now()));
+        return match (true) {
+            ! $this->is_challenge                     => null,
+            (bool) $this->challenge_starts_at?->isFuture() => 'This challenge has not opened yet.',
+            (bool) $this->challenge_ends_at?->isPast()     => 'This challenge has ended.',
+            default                                   => null,
+        };
     }
 
     // ── Relations ────────────────────────────────────────────
@@ -73,49 +75,6 @@ class Quiz extends Model
     // ── Helpers ──────────────────────────────────────────────
 
     /**
-     * Check if a candidate has any attempt (in_progress or completed) on this quiz.
-     */
-    public function isAttemptedBy(int $userId): bool
-    {
-        return $this->attempts()
-            ->where('user_id', $userId)
-            ->whereIn('status', ['in_progress', 'completed'])
-            ->exists();
-    }
-
-    /**
-     * Check if a candidate can still attempt this quiz.
-     * max_attempts = 0 means unlimited.
-     */
-    public function canBeAttemptedBy(int $userId): bool
-    {
-        if ($this->max_attempts === 0) return true;
-
-        $completedCount = $this->attempts()
-            ->where('user_id', $userId)
-            ->where('status', 'completed')
-            ->count();
-
-        return $completedCount < $this->max_attempts;
-    }
-
-    /**
-     * How many attempts a candidate has remaining.
-     * Returns null if unlimited (max_attempts = 0).
-     */
-    public function remainingAttemptsFor(int $userId): ?int
-    {
-        if ($this->max_attempts === 0) return null;
-
-        $completedCount = $this->attempts()
-            ->where('user_id', $userId)
-            ->where('status', 'completed')
-            ->count();
-
-        return max(0, $this->max_attempts - $completedCount);
-    }
-
-    /**
      * Recalculate and save total marks from all questions.
      * Called after adding or removing questions.
      */
@@ -123,17 +82,5 @@ class Quiz extends Model
     {
         $total = $this->questions()->sum('marks');
         $this->update(['total_marks' => $total]);
-    }
-
-    /**
-     * Human-readable attempts label for display.
-     */
-    public function attemptsLabel(): string
-    {
-        return match (true) {
-            $this->max_attempts === 0 => 'Unlimited attempts',
-            $this->max_attempts === 1 => '1 attempt only',
-            default                   => "{$this->max_attempts} attempts allowed",
-        };
     }
 }
