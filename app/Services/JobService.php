@@ -306,7 +306,7 @@ class JobService
     {
         $cutoff = now()->subDays((int) config('devrank.sla.response_days', 14));
 
-        return $job->applications()
+        $applications = $job->applications()
             ->with([
                 'candidate:id,name,email,phone,github_url,linkedin_url,total_rank_score,human_score,headline,location',
                 'hireOutcome:id,job_application_id,status,offered_salary,salary_currency,salary_period',
@@ -314,8 +314,10 @@ class JobService
             ->orderByRaw("FIELD(status,'applied','reviewing','shortlisted','interview','offered','hired','rejected','withdrawn')")
             ->orderByDesc('created_at')
             ->paginate(20)
-            ->withQueryString()
-            ->through(function ($app) use ($cutoff) {
+            ->withQueryString();
+        $ranks = $this->ranksOf($applications);
+
+        return $applications->through(function ($app) use ($cutoff, $ranks) {
                 $c = $app->candidate;
 
                 $awaiting = $app->status === 'applied' && $app->responded_at === null;
@@ -353,6 +355,7 @@ class JobService
                         'initials'    => $this->initials($c->name),
                         'headline'    => $c->headline,
                         'rank_score'  => (int) $c->total_rank_score,
+                        'rank_position' => $ranks[$c->total_rank_score] ?? null,
                         'human_score' => (float) $c->human_score,
                     ] : null,
                 ];
@@ -388,21 +391,30 @@ class JobService
             return collect();
         }
 
-        return \App\Models\JobApplication::whereIn('jobs_listing_id', $jobIds)
+        $applications = \App\Models\JobApplication::whereIn('jobs_listing_id', $jobIds)
             ->with(['candidate:id,name,total_rank_score', 'jobListing:id,title'])
             ->orderByDesc('created_at')
             ->limit($limit)
-            ->get()
-            ->map(fn ($app) => [
+            ->get();
+        $ranks = $this->ranksOf($applications);
+
+        return $applications->map(fn ($app) => [
                 'id'                 => $app->id,
                 'job_id'             => $app->jobs_listing_id,
                 'candidate_name'     => $app->candidate->name ?? 'Unknown',
                 'candidate_initials' => $this->initials($app->candidate->name ?? '?'),
                 'candidate_score'    => (int) ($app->candidate->total_rank_score ?? 0),
+                'candidate_rank'     => $ranks[$app->candidate->total_rank_score ?? 0] ?? null,
                 'job_title'          => $app->jobListing->title ?? '—',
                 'applied_at'         => optional($app->created_at)->diffForHumans(),
                 'status'             => $app->status,
             ]);
+    }
+
+    /** Leaderboard positions of these applicants, keyed by score. */
+    private function ranksOf($applications): array
+    {
+        return app(CredentialService::class)->ranksForScores($applications->pluck('candidate.total_rank_score'));
     }
 
     /**

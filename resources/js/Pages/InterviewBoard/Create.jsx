@@ -68,7 +68,7 @@ export default function InterviewBoardCreate() {
                 <form onSubmit={submit} data-reveal-stagger="70">
                     {/* Company + Role */}
                     <Section title="Company & Role">
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                        <div className="grid-2" style={{ gap: 16 }}>
                             <div className="form-group">
                                 <label className="form-label">Company Name <span style={{ color: 'var(--coral)' }}>*</span></label>
                                 <input type="text" className={`form-input${form.errors.company_name ? ' is-error' : ''}`}
@@ -122,7 +122,7 @@ export default function InterviewBoardCreate() {
                                         </button>
                                     )}
                                 </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 10 }}>
+                                <div className="grid-2" style={{ gap: 12, marginBottom: 10 }}>
                                     <div className="form-group" style={{ marginBottom: 0 }}>
                                         <label className="form-label">Round Type</label>
                                         <select className="form-select" value={round.type}
@@ -159,7 +159,7 @@ export default function InterviewBoardCreate() {
 
                     {/* Ratings */}
                     <Section title="Your Ratings">
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+                        <div className="grid-2" style={{ gap: 24 }}>
                             <RatingInput
                                 label="Overall Difficulty"
                                 hint="How hard was the interview overall?"

@@ -39,7 +39,7 @@ class DashboardService
         $rankPosition = $credentials->globalRank($user);
 
         // Total candidates for rank context
-        $totalCandidates = User::role('candidate')->count();
+        $totalCandidates = User::role('candidate')->where('is_active', true)->count();
 
         // Top tag rankings — likes on replies grouped by tag
         $tagRankings = $this->getCandidateTagRankings($user->id);

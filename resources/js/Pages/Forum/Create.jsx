@@ -74,7 +74,7 @@ export default function CreateTopic() {
                     </div>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 24, alignItems: 'start' }}>
+                <div className="layout-sidebar-right" style={{ gap: 24 }}>
 
                     {/* ── Left: Main Form ─────────────────────────────── */}
                     <form onSubmit={handleSubmit}>
@@ -111,7 +111,7 @@ export default function CreateTopic() {
                                 <label className="form-label">
                                     Select a Category <span style={{ color: 'var(--coral)' }}>*</span>
                                 </label>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+                                <div className="grid-2" style={{ gap: 10 }}>
                                     {categories.map(cat => (
                                         <button
                                             key={cat.id}

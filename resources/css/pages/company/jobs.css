@@ -335,9 +335,10 @@
         gap: 16px;
     }
     .job-card {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
     .job-card-actions {
-        flex-direction: row;
+        flex-flow: row wrap;
+        align-items: center;
     }
 }

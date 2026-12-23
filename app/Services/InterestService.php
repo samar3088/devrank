@@ -32,10 +32,11 @@ class InterestService
     {
         $user = Auth::user();
 
-        $sent = InterestRequest::with(['candidate:id,name,avatar,total_rank_score'])
+        $sent = InterestRequest::with(['candidate:id,name,avatar,total_rank_score,anonymous'])
             ->where('company_id', $user->id)
             ->latest()
             ->paginate(15);
+        app(AnonymityService::class)->maskUsers($sent->pluck('candidate'));
 
         // Monthly quota: how many sent this calendar month
         $sentThisMonth = InterestRequest::where('company_id', $user->id)
@@ -144,7 +145,7 @@ class InterestService
         app(NotificationService::class)->notify(
             user:    $request->company_id,
             type:    'interest_response',
-            title:   $candidate->name . ' ' . $action . ' your interest',
+            title:   app(AnonymityService::class)->nameFor($candidate, $request->company) . ' ' . $action . ' your interest',
             body:    $action === 'accepted' ? 'You can now view their full profile.' : null,
             url:     '/company/interests',
             icon:    $action === 'accepted' ? '✅' : '↩️',

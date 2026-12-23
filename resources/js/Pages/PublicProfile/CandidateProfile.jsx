@@ -66,7 +66,7 @@ export default function CandidateProfile() {
 
                                     {/* Subtitle */}
                                     <div style={{ fontSize: '15px', color: 'var(--text3)', marginBottom: '12px' }}>
-                                        {user.headline || 'Developer'}{identity_locked ? '' : ` · ${user.location || 'India'}`}
+                                        {user.headline || 'Developer'}{user.location ? ` · ${user.location}` : ''}
                                     </div>
 
                                     {identity_locked && (
@@ -179,7 +179,7 @@ export default function CandidateProfile() {
                                     )}
 
                                     {/* Summary stats */}
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
                                         <div style={{ textAlign: 'center' }}>
                                             <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--champagne)' }}>
                                                 {rank_position ? `#${rank_position}` : '—'}

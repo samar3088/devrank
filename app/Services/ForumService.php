@@ -49,10 +49,13 @@ class ForumService
     // ── Top contributors ─────────────────────────────────────────
     public function getTopContributors(int $limit = 5)
     {
-        return User::whereHas('roles', fn ($q) => $q->where('name', 'candidate'))
+        $people = User::whereHas('roles', fn ($q) => $q->where('name', 'candidate'))
             ->orderByDesc('total_rank_score')
             ->limit($limit)
-            ->get(['id', 'name', 'total_rank_score', 'human_score']);
+            ->get(['id', 'name', 'total_rank_score', 'human_score', 'anonymous']);
+        app(AnonymityService::class)->maskUsers($people);
+
+        return $people;
     }
 
     // ── Topic listing ────────────────────────────────────────────
@@ -62,7 +65,7 @@ class ForumService
         $filters = array_values(array_filter((array) $filters));
 
         $query = Topic::with([
-            'user:id,name',
+            'user:id,name,anonymous',
             'category:id,name,slug,icon,color',
             'tags:id,name,slug',
         ])
@@ -120,32 +123,39 @@ class ForumService
             $query->orderByDesc('is_pinned')->orderByDesc('last_reply_at')->orderByDesc('created_at');
         }
 
-        return $query->paginate(15)->withQueryString();
+        $topics = $query->paginate(15)->withQueryString();
+        app(AnonymityService::class)->maskUsers($topics->pluck('user'));
+
+        return $topics;
     }
 
     // ── Single topic ─────────────────────────────────────────────
     public function getTopic(string $slug): Topic
     {
-        return Topic::with([
-            'user:id,name,total_rank_score,human_score',
+        $topic = Topic::with([
+            'user:id,name,total_rank_score,human_score,anonymous',
             'category:id,name,slug,icon',
             'tags:id,name,slug',
         ])
         ->whereIn('status', ['open', 'closed'])
         ->where('slug', $slug)
         ->firstOrFail();
+        app(AnonymityService::class)->maskUsers([$topic->user]);
+
+        return $topic;
     }
 
     // ── Replies for a topic ──────────────────────────────────────
     public function getReplies(int $topicId, string $sort = 'likes', ?int $authUserId = null): array
     {
-        $replies = Reply::with(['user:id,name,total_rank_score,human_score'])
+        $replies = Reply::with(['user:id,name,total_rank_score,human_score,anonymous'])
             ->where('topic_id', $topicId)
             ->where('status', 'visible')
             ->orderByDesc('is_accepted')
             ->orderByDesc('likes_count')
             ->orderBy('created_at')
             ->get();
+        app(AnonymityService::class)->maskUsers($replies->pluck('user'));
 
         // Batch fetch liked reply IDs — single query, no N+1
         $likedIds = [];
@@ -229,7 +239,7 @@ class ForumService
         app(NotificationService::class)->notify(
             user:    $topic->user_id,
             type:    'new_reply',
-            title:   $user->name . ' answered your question',
+            title:   app(AnonymityService::class)->nameFor($user, $topic->user) . ' answered your question',
             body:    Str::limit($topic->title, 100),
             url:     '/forum/' . $topic->slug,
             icon:    '💬',

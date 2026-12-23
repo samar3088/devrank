@@ -20,6 +20,7 @@ class HomeController extends Controller
             ],
             'top' => $ranked->map(fn ($c) => [
                 'id'          => $c->id,
+                'rank'        => $c->rank,
                 'name'        => $c->name,
                 'location'    => $c->location,
                 'score'       => $c->total_rank_score,

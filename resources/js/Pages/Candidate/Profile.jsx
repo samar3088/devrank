@@ -9,6 +9,7 @@ const SECTIONS = [
         { name: 'phone', label: 'Phone', type: 'tel', autoComplete: 'tel', hint: 'Shared only with employers you choose when you apply.' },
         { name: 'headline', label: 'Headline', placeholder: 'e.g. Laravel developer' },
         { name: 'location', label: 'Location', placeholder: 'e.g. Pune' },
+        { name: 'show_location', label: 'Show my location publicly', checkbox: true, hint: 'Off: only you, administrators and companies whose interest you accepted see it. Anonymous mode always hides it.' },
         { name: 'bio', label: 'Bio', multiline: true },
     ] },
     { title: 'Links', fields: [
@@ -71,7 +72,7 @@ export default function Profile({ profile, documents }) {
 }
 
 function Field({ field, form }) {
-    const { name, label, hint, options, multiline, ...input } = field;
+    const { name, label, hint, options, multiline, checkbox, ...input } = field;
     const error = form.errors[name];
     const props = {
         id: name,
@@ -80,6 +81,18 @@ function Field({ field, form }) {
         'aria-invalid': !!error,
         'aria-describedby': error || hint ? `${name}-note` : undefined,
     };
+
+    if (checkbox) {
+        return (
+            <div className="form-group">
+                <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={!!form.data[name]} onChange={e => form.setData(name, e.target.checked)} aria-describedby={`${name}-note`} />
+                    {label}
+                </label>
+                <span id={`${name}-note`} style={{ fontSize: 12, color: 'var(--text3)' }}>{hint}</span>
+            </div>
+        );
+    }
 
     return (
         <div className="form-group" style={multiline ? { gridColumn: '1 / -1' } : undefined}>

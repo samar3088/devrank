@@ -41,17 +41,17 @@ export default function LeaderboardIndex() {
         return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
     }
 
-    function getRankClass(index) {
-        if (index === 0) return 'rank-1';
-        if (index === 1) return 'rank-2';
-        if (index === 2) return 'rank-3';
+    function getRankClass(rank) {
+        if (rank === 1) return 'rank-1';
+        if (rank === 2) return 'rank-2';
+        if (rank === 3) return 'rank-3';
         return '';
     }
 
-    function getRankBadgeClass(index) {
-        if (index === 0) return 'gold';
-        if (index === 1) return 'silver';
-        if (index === 2) return 'bronze';
+    function getRankBadgeClass(rank) {
+        if (rank === 1) return 'gold';
+        if (rank === 2) return 'silver';
+        if (rank === 3) return 'bronze';
         return '';
     }
 
@@ -131,11 +131,11 @@ export default function LeaderboardIndex() {
                                     </td>
                                 </tr>
                             )}
-                            {candidates?.data?.map((candidate, i) => (
-                                <tr key={candidate.id} className={getRankClass(i)} data-reveal={firstPage ? '' : undefined}>
+                            {candidates?.data?.map(candidate => (
+                                <tr key={candidate.id} className={getRankClass(candidate.rank)} data-reveal={firstPage ? '' : undefined}>
                                     <td>
-                                        <div className={`rank-badge ${getRankBadgeClass(i)}`}>
-                                            #{(candidates.from || 1) + i}
+                                        <div className={`rank-badge ${getRankBadgeClass(candidate.rank)}`}>
+                                            #{candidate.rank}
                                         </div>
                                     </td>
                                     <td>
@@ -146,7 +146,7 @@ export default function LeaderboardIndex() {
                                                     {candidate.name}
                                                     {candidate.masked && <span title="Anonymous — this candidate is evaluated on merit until they accept your interest" style={{ marginLeft: 6, fontSize: 11, color: 'var(--text3)' }}>anonymous</span>}
                                                 </span>
-                                                <div className="lb-user-meta">{candidate.masked ? 'Identity hidden' : `${candidate.location || 'India'} · ${candidate.years_of_experience || '—'} yrs`}</div>
+                                                <div className="lb-user-meta">{candidate.masked ? 'Identity hidden' : `${candidate.location ? `${candidate.location} · ` : ''}${candidate.years_of_experience || '—'} yrs`}</div>
                                             </div>
                                         </div>
                                     </td>

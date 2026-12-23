@@ -6,7 +6,7 @@
 /* ── Layout ─────────────────────────────────────────────────── */
 .admin-layout {
     display: grid;
-    grid-template-columns: 240px 1fr;
+    grid-template-columns: 240px minmax(0, 1fr);
     min-height: calc(100vh - var(--nav-h));
     align-items: start;
 }
@@ -225,7 +225,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
-    overflow: hidden;
+    overflow-x: auto;
 }
 
 .admin-table {
@@ -326,12 +326,12 @@
 
 /* ── Responsive ──────────────────────────────────────────────── */
 @media (max-width: 1024px) {
-    .admin-layout { grid-template-columns: 200px 1fr; }
+    .admin-layout { grid-template-columns: 200px minmax(0, 1fr); }
     .admin-stats-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 768px) {
-    .admin-layout { grid-template-columns: 1fr; }
+    .admin-layout { grid-template-columns: minmax(0, 1fr); }
     .admin-sidebar { position: static; height: auto; }
     .admin-main { padding: 20px; }
     .admin-stats-grid { grid-template-columns: repeat(2, 1fr); }

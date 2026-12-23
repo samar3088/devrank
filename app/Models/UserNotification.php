@@ -20,6 +20,11 @@ class UserNotification extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function actor()
+    {
+        return $this->belongsTo(User::class, 'actor_id');
+    }
+
     public function scopeUnread($query)
     {
         return $query->whereNull('read_at');

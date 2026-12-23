@@ -26,7 +26,7 @@
 /* ── Layout ──────────────────────────────────────────────── */
 .job-detail-layout {
     display: grid;
-    grid-template-columns: 1fr 320px;
+    grid-template-columns: minmax(0, 1fr) 320px;
     gap: 28px;
     align-items: start;
 }
@@ -363,7 +363,7 @@
 
 @media (max-width: 768px) {
     .job-detail-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
     .apply-box {
         position: static;

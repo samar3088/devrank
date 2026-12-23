@@ -46,7 +46,7 @@ class MatchController extends Controller
                     'id'          => $c->id,
                     'name'        => $masked ? $anon->handle($c->id) : $c->name,
                     'headline'    => $c->headline,
-                    'location'    => $masked ? null : $c->location,
+                    'location'    => $masked || $anon->shouldMask($c->id, ! $c->show_location, $revealSet) ? null : $c->location,
                     'rank_score'  => (int) $c->total_rank_score,
                     'experience'  => $c->experience_level,
                     'masked'      => $masked,

@@ -165,6 +165,22 @@
     gap: 10px;
 }
 
+/* Phone menu button */
+.nav-menu-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    font-size: 18px;
+    color: var(--text2);
+    background: none;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
 /* Admin Mode Badge */
 .nav-admin-badge {
     display: inline-flex;
@@ -351,7 +367,33 @@
         display: none;
     }
 
-    .navbar-inner {
+    .nav-links.open {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        padding: 8px 18px 14px;
+        max-height: calc(100vh - 68px);
+        overflow-y: auto;
+        background: var(--bg2);
+        border-bottom: 1px solid var(--border2);
+        box-shadow: 0 12px 48px rgba(0, 0, 0, .7);
+    }
+
+    .nav-links.open .nav-link {
+        padding: 12px 14px;
+        font-size: 15px;
+    }
+
+    .nav-menu-btn {
+        display: inline-flex;
+    }
+
+    .navbar-inner,
+    .navbar--admin .navbar-inner {
         padding: 0 18px;
     }
 
@@ -359,7 +401,22 @@
         padding: 24px 18px 60px;
     }
 
-    .nav-user-name {
+    .nav-user-name,
+    .nav-company-name,
+    .nav-admin-badge {
+        display: none;
+    }
+}
+
+/* Signed out on a small phone: two buttons and the menu need the logo text's room. */
+@media (max-width: 480px) {
+    .nav-btn-outline,
+    .nav-btn-primary {
+        white-space: nowrap;
+        min-height: 40px;
+    }
+
+    .navbar-inner:has(.nav-btn-outline) .nav-logo-text {
         display: none;
     }
 }

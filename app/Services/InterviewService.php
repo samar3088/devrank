@@ -11,7 +11,7 @@ class InterviewService
 {
     public function getReviews(Request $request)
     {
-        return InterviewReview::with('user:id,name,total_rank_score')
+        $reviews = InterviewReview::with('user:id,name,total_rank_score,anonymous')
             ->visible()
             ->when($request->search, fn ($q) =>
                 $q->where(fn ($w) =>
@@ -41,6 +41,22 @@ class InterviewService
             ->orderByDesc('created_at')
             ->paginate(12)
             ->withQueryString();
+
+        // An employer knows its applicants' ids, so a masked review carries neither
+        // the id nor the "Candidate #XXXX" name that leads to the profile.
+        $anon = app(AnonymityService::class);
+        $revealSet = $anon->revealSet();
+
+        return $reviews->through(function ($review) use ($anon, $revealSet) {
+            $user = $review->user;
+            $masked = $user && $anon->shouldMask($user->id, $user->anonymous, $revealSet);
+
+            return [
+                ...$review->makeHidden($masked ? ['user_id'] : [])->toArray(),
+                'user'     => $masked ? ['name' => 'Anonymous candidate'] : $user?->only('id', 'name', 'total_rank_score'),
+                'is_owner' => $review->user_id === auth()->id(),
+            ];
+        });
     }
  
     /** Why this person cannot review this company now, or null when they can. */

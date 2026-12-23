@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\UserNotification;
+use Illuminate\Support\Collection;
 
 /**
  * In-app notification center. Notifications are stored in `user_notifications`
@@ -75,18 +76,36 @@ class NotificationService
     /** Recent notifications for the bell dropdown. */
     public function recent(int $userId, int $limit = 12)
     {
-        return UserNotification::where('user_id', $userId)
+        return $this->maskNames(UserNotification::with('actor:id,anonymous')
+            ->where('user_id', $userId)
             ->latest()
             ->limit($limit)
-            ->get();
+            ->get());
     }
 
     /** Paginated feed for the notifications page. */
     public function paginated(int $userId, int $perPage = 20)
     {
-        return UserNotification::where('user_id', $userId)
+        $page = UserNotification::with('actor:id,anonymous')
+            ->where('user_id', $userId)
             ->latest()
             ->paginate($perPage);
+
+        return $page->setCollection($this->maskNames($page->getCollection()));
+    }
+
+    /** A stored title keeps the name it was written with; hide it if that person is anonymous now. */
+    private function maskNames(Collection $rows): Collection
+    {
+        $anon = app(AnonymityService::class);
+        $revealSet = $rows->contains(fn ($n) => $n->actor?->anonymous) ? $anon->revealSet() : [];
+
+        return $rows->each(function ($n) use ($anon, $revealSet) {
+            if ($n->actor && $anon->shouldMask($n->actor_id, (bool) $n->actor->anonymous, $revealSet)) {
+                $n->title = preg_replace('/^.*(?= (answered your question|(accepted|declined) your interest)$)/su', $anon->handle($n->actor_id), $n->title);
+            }
+            $n->unsetRelation('actor');
+        });
     }
 
     public function markRead(UserNotification $notification): void

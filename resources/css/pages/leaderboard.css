@@ -81,7 +81,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-xl);
-    overflow: hidden;
+    overflow-x: auto;
 }
 
 .lb-controls {

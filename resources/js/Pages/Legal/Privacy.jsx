@@ -44,7 +44,8 @@ export default function Privacy({ entity, grievanceEmail, grievanceOfficer, grie
                         private</strong> and are shown only to you, to administrators, or to a company whose
                         interest you have accepted (or whose job you applied to, for the details you ticked). Your saved résumés and
                         cover letters are private too: an employer receives only the ones you send with an
-                        application. If you enable
+                        application. Your location is hidden from the public unless you
+                        turn on “Show my location publicly” in your profile. If you enable
                         <strong> anonymous mode</strong>, your name, photo and location are masked in discovery
                         until you accept a company's interest — your rank and skills remain visible so you are
                         evaluated on merit.

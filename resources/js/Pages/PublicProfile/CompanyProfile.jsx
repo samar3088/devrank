@@ -41,7 +41,7 @@ export default function CompanyProfile() {
                                     <h2 style={{ marginTop: 0, marginBottom: '4px', fontSize: 'clamp(1.8rem, 3.5vw, 3rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.15 }}>{company.company_name}</h2>
                                     {/* Subtitle */}
                                     <div style={{ color: 'var(--text3)', fontSize: '15px', marginBottom: '12px' }}>
-                                        {company.industry || 'Technology'} · {company.location || 'India'} · {company.company_size || '—'} employees
+                                        {company.industry || 'Technology'} ·{company.location ? ` ${company.location} ·` : ''} {company.company_size || '—'} employees
                                     </div>
                                     {/* Buttons */}
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
@@ -62,7 +62,7 @@ export default function CompanyProfile() {
                             </div>
 
                             {/* Quick Stats — real signals only (4 columns) */}
-                            <div className="company-quick-stats" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                            <div className="company-quick-stats">
                                 <div className="company-quick-stat">
                                     <div className="company-quick-stat-value" style={{ color: 'var(--cyan)', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.3rem' }}><CountUp end={trustScore} /></div>
                                     <div className="company-quick-stat-label">Trust Score</div>
@@ -107,7 +107,7 @@ export default function CompanyProfile() {
                                         <strong>application-response conduct</strong> (leaving applicants unanswered past the response SLA lowers it).
                                         Honest, timely rejections never hurt it — only ghosting and silence do.
                                     </p>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '14px' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: '14px' }}>
                                         <div className="dash-card" style={{ margin: 0, textAlign: 'center' }}>
                                             <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--emerald)' }}><CountUp end={verified_hires || 0} /></div>
                                             <div style={{ fontSize: '12px', color: 'var(--text3)' }}>Verified hires</div>
@@ -168,7 +168,7 @@ export default function CompanyProfile() {
                         {activeTab === 'about' && (
                             <div className="dash-card">
                                 <h4 style={{ marginBottom: '14px' }}>About {company.company_name}</h4>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+                                <div className="grid-2" style={{ gap: '20px', marginBottom: '20px' }}>
                                     <AboutField label="Size" value={company.company_size ? `${company.company_size} employees` : '—'} />
                                     <AboutField label="Industry" value={company.industry || '—'} />
                                     <AboutField label="Headquarters" value={company.location || '—'} />

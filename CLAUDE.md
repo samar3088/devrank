@@ -157,7 +157,7 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 
 ## Automated tests (added in the module-testing pass)
 - **`php artisan test`** runs against a separate **`devrank_test`** database (phpunit.xml) with `RefreshDatabase` — never the dev DB. Create it once: `CREATE DATABASE devrank_test;` (XAMPP root, no password).
-- **`npm run test:jsx`** fails if any `.jsx` renders a component it never imports/declares (that crash blanked the reset-password page).
+- **`npm run test:jsx`** fails if any file in `resources/js` uses a name (component or variable) it never imports/declares (that crash blanked the reset-password page).
 - Module test reports + tracker live in the project files (`testing/`). Every fix gets a test proved to fail with the fix undone.
 
 ## Auth hardening (module 1)
@@ -197,6 +197,15 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - **Quiz attempts keep `total_marks`**, the total they were graded against.
 - **A refused application** returns an `apply` error as well as the message, so the form keeps what was typed.
 - **`npm run test:pages`** renders real pages with sample props and checks the text; add a case when a page's wording or form defaults matter.
+
+## Privacy on public pages, and phone layout (module 3, 23 Dec 2026)
+- **Never send a whole `User` row to a page.** `withCount()` before `select()` adds `users.*`; put `select([...])` first. `PublicPagesPrivacyTest` opens every public route and fails on private fields; add a sample address there for each new public page.
+- **`/company/{id}` is for the company role only and `/candidate/{id}` for the candidate role only** (404 for anyone else's id); the same goes for the admin switches behind them. Leaderboard search by name skips anonymous candidates the viewer may not see.
+- **`users.show_location`** (default off): a location is shown to others only when it is on, or to people `AnonymityService::canReveal` allows; anonymous mode always hides it. A hidden location is left out of the text, never replaced by "India" or "N/A".
+- **Rank shown anywhere** = `CredentialService::globalRank()`, or `ranksForScores()` for a list (one query): active candidates only, equal scores share a rank. Never worked out from points or from the row number.
+- **Anonymous names:** any list that loads a `user`/`candidate` for others to see selects `anonymous` too and passes them to `AnonymityService::maskUsers()`; a notice that names a candidate uses `nameFor($candidate, $reader)`. Stored notices are masked again when read (`NotificationService::maskNames`), so a new notice wording that names a candidate must be added to its pattern. Masked interview reviews also drop `user_id` and say "Anonymous candidate", because an employer knows its applicants' ids; the page gets `is_owner` instead.
+- **Phone menu:** at 768 px and below `.nav-links` is a panel opened by `.nav-menu-btn` in `MainLayout`.
+- **Page grids:** use `grid-2`, `grid-4` or `layout-sidebar-right`, and `minmax(0, 1fr)` instead of plain `1fr` in layouts. `npm run test:pages` fails on a fixed inline grid.
 
 ## After every module (Samar, 23 Dec 2026)
 Before a module is called done: remove proven dead code, check queries on a copy with thousands of rows (`EXPLAIN`, query count flat as rows grow), then run the whole test suite again. Unused files and packages are listed for Samar's pick first.

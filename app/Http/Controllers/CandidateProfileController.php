@@ -15,6 +15,7 @@ class CandidateProfileController extends Controller
         'headline'            => ['nullable', 'string', 'max:255'],
         'bio'                 => ['nullable', 'string', 'max:1000'],
         'location'            => ['nullable', 'string', 'max:255'],
+        'show_location'       => ['sometimes', 'boolean'],
         'website'             => ['nullable', 'url:http,https', 'max:255'],
         'github_url'          => ['nullable', 'url:http,https', 'max:255'],
         'linkedin_url'        => ['nullable', 'url:http,https', 'max:255'],

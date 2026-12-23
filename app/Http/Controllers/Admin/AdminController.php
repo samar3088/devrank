@@ -58,6 +58,8 @@ class AdminController extends Controller
 
     public function toggleCompany(User $company)
     {
+        abort_unless($company->hasRole('company'), 404);
+
         $active = $this->adminService->toggleUserStatus($company);
         return back()->with('success', $active ? 'Company activated.' : 'Company deactivated.');
     }

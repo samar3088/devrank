@@ -198,7 +198,7 @@ const SENTIMENT = { 5: 'Overall great experience', 4: 'Fair process', 3: 'Mixed 
 
 function ReviewCard({ review, authUserId }) {
     const oc = OUTCOME_CONFIG[review.outcome] || OUTCOME_CONFIG.pending;
-    const isOwner = authUserId === review.user_id;
+    const isOwner = review.is_owner;
     const exp = review.experience_rating || 0;
 
     async function deleteReview() {

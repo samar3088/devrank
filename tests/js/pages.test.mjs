@@ -20,6 +20,7 @@ const STUBS = {
         export const router = {};`,
     '@/Layouts/MainLayout': `export default ({ children }) => children;`,
     '@/Layouts/CompanyLayout': `export default ({ children }) => children;`,
+    '@/Components/NotificationBell': `export default () => null;`,
 };
 // Just enough of React to run one component's effects by hand.
 const FAKE_REACT = `
@@ -144,7 +145,7 @@ test('N: a number follows its value after the first animation', async () => {
 test('E: the home page ranking and figures are the ones the server sent', async () => {
     const page = await html('Pages/Home.jsx', {
         stats: { developers: 12, hiring: 3 },
-        top: [{ id: 5, name: 'QA Test Dev', location: 'Pune', score: 1234, human_score: 0 }],
+        top: [{ id: 5, rank: 1, name: 'QA Test Dev', location: 'Pune', score: 1234, human_score: 0 }],
     });
     assert.match(page, /QA Test Dev/);
     assert.match(page, /1,234/);
@@ -232,4 +233,61 @@ test('G and K: no page promises what the site does not do', () => {
     const files = readdirSync(JS, { recursive: true }).filter(f => f.endsWith('.jsx'));
     const claims = /none self-reported|no ghosting guaranteed|verifies human authorship|free (first )?screening|complete verified interviews|platform demand signals|5-Pillar Verified/i;
     assert.deepEqual(files.filter(f => claims.test(readFileSync(JS + f, 'utf8'))), []);
+});
+
+test('H: page grids give way on a phone instead of pushing the page sideways', () => {
+    const pages = readdirSync(JS, { recursive: true }).filter(f => f.endsWith('.jsx'));
+    const fixed = /gridTemplateColumns: *['"`](?!repeat\(auto-(fit|fill)|repeat\(3, minmax\(0)/;
+    assert.deepEqual(pages.filter(f => fixed.test(readFileSync(JS + f, 'utf8'))), [], 'use grid-2, grid-4 or layout-sidebar-right');
+
+    // A plain 1fr column grows to its widest child, so a wide table or tab bar widens the whole page.
+    const CSS = JS + '../css/';
+    const layouts = { 'app.css': '.layout-sidebar-right', 'layouts/admin.css': '.admin-layout', 'layouts/company.css': '.dash-layout', 'pages/public-profile.css': '.profile-layout', 'pages/job-detail.css': '.job-detail-layout' };
+    for (const [file, name] of Object.entries(layouts)) {
+        const rules = [...readFileSync(CSS + file, 'utf8').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].trim().endsWith(name) && m[2].includes('grid-template-columns'));
+        assert.ok(rules.length >= 2, name);
+        for (const rule of rules) assert.match(rule[2], /minmax\(0, 1fr\)/, `${file} ${name}`);
+    }
+    assert.match(readFileSync(CSS + 'layouts/admin.css', 'utf8'), /\.admin-table-wrap \{[^}]*overflow-x: auto/);
+});
+
+test('U: the location switch is off until the candidate turns it on, and says who can see it', async () => {
+    const page = on => html('Pages/Candidate/Profile.jsx', { auth: { user: { id: 3 } }, profile: { name: 'QA Test', show_location: on }, documents: { resumes: [], letters: [] } });
+    const box = async on => (await page(on)).match(/<label[^>]*>(<input type="checkbox"[^>]*>)Show my location publicly/)[1];
+    assert.doesNotMatch(await box(false), /checked/);
+    assert.match(await box(true), /checked/);
+    assert.match(await page(false), /companies whose interest you accepted/);
+});
+
+test('H: the phone header drops the company name, which would push into the logo', () => {
+    const css = readFileSync(JS + '../css/layouts/main.css', 'utf8');
+    for (const name of ['nav-company-name', 'nav-admin-badge']) assert.match(css.slice(css.indexOf('@media (max-width: 768px)')), new RegExp(`\\.${name}[^}]*display: none`));
+});
+
+test('U: a hidden location is left out, never replaced by an invented one', async () => {
+    const user = { id: 3, name: 'QA Test', headline: 'Tester', location: null, total_rank_score: 0 };
+    assert.doesNotMatch(await html('Pages/PublicProfile/CandidateProfile.jsx', { user, recent_answers: [], tag_rankings: [] }), /India/);
+    for (const f of ['Leaderboard/Index', 'PublicProfile/CandidateProfile', 'PublicProfile/CompanyProfile', 'Company/Talent']) {
+        assert.doesNotMatch(readFileSync(JS + `Pages/${f}.jsx`, 'utf8'), /location \|\| '(?!—)/, f);
+    }
+});
+
+test('W: no page works out a rank from the points', () => {
+    const files = readdirSync(JS, { recursive: true }).filter(f => f.endsWith('.jsx'));
+    assert.deepEqual(files.filter(f => /score \/ \d+/.test(readFileSync(JS + f, 'utf8'))), []);
+});
+
+test('AA: phones get a menu button that opens the main links', async () => {
+    const page = await html('Layouts/MainLayout.jsx', {});
+    const button = page.match(/<button[^>]*class="nav-menu-btn"[^>]*>/)?.[0] ?? '';
+    assert.match(button, /aria-expanded="false"/);
+    assert.match(button, /aria-label="Menu"/);
+    const id = button.match(/aria-controls="([^"]+)"/)[1];
+    const links = page.slice(page.indexOf(`id="${id}"`), page.indexOf('nav-actions'));
+    for (const href of ['/forum', '/leaderboard', '/jobs', '/quiz', '/challenges', '/interviews', '/salaries']) assert.match(links, new RegExp(`href="${href}"`));
+    const css = readFileSync(JS + '../css/layouts/main.css', 'utf8');
+    const phone = css.slice(css.indexOf('@media (max-width: 768px)'));
+    assert.match(css.slice(0, css.indexOf('@media (max-width: 768px)')), /\.nav-menu-btn \{\s*display: none/);
+    assert.match(phone, /\.nav-links\.open \{[^}]*display: flex/);
+    assert.match(phone, /\.nav-menu-btn \{[^}]*display: inline-flex/);
 });

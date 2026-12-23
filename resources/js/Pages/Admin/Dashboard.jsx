@@ -25,7 +25,7 @@ export default function AdminDashboard() {
             </div>
 
             {/* Stats grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 32 }} data-reveal-stagger="80">
+            <div className="grid-4" style={{ gap: 16, marginBottom: 32 }} data-reveal-stagger="80">
                 {statCards.map(s => (
                     <div key={s.label} className="admin-stat-card hover-lift" data-reveal>
                         <div className="admin-stat-label">{s.label}</div>

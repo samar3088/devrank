@@ -76,13 +76,14 @@ class SeasonService
     /** Season leaderboard with league tiers. */
     public function leaderboard(Season $season, int $limit = 25): array
     {
-        $rows = SeasonScore::with('user:id,name,avatar,headline')
+        $rows = SeasonScore::with('user:id,name,avatar,headline,anonymous')
             ->where('season_id', $season->id)
             ->where('points', '>', 0)
             ->orderByDesc('points')
             ->orderBy('updated_at')
             ->limit($limit)
             ->get();
+        app(AnonymityService::class)->maskUsers($rows->pluck('user'));
 
         $total = SeasonScore::where('season_id', $season->id)->where('points', '>', 0)->count();
 

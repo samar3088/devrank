@@ -151,7 +151,7 @@ function ApplicantRow({ a, statuses }) {
 
     return (
         <div className="app-row" data-reveal="fade" style={{ flexWrap: 'wrap' }}>
-            <div className="app-rank-badge">{c.rank_score > 0 ? `#${Math.max(1, Math.ceil(c.rank_score / 500))}` : '—'}</div>
+            <div className="app-rank-badge">{c.rank_position ? `#${c.rank_position}` : '—'}</div>
             <div className="app-avatar">{c.initials || '?'}</div>
 
             <div className="app-info">

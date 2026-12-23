@@ -125,7 +125,7 @@ export default function CompanyDashboard() {
                 {stats?.recent_applicants?.length > 0 ? (
                     stats.recent_applicants.map(app => (
                         <div key={app.id} className="app-row">
-                            <div className="app-rank-badge">#{app.candidate_score > 0 ? Math.ceil(app.candidate_score / 500) : '—'}</div>
+                            <div className="app-rank-badge">{app.candidate_rank ? `#${app.candidate_rank}` : '—'}</div>
                             <div className="app-avatar">{app.candidate_initials}</div>
                             <div className="app-info">
                                 <div className="app-name">{app.candidate_name}</div>

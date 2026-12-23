@@ -36,6 +36,7 @@ class AdminService
     public function getUsers(Request $request)
     {
         return User::role('candidate')
+            ->select(['id', 'name', 'email', 'location', 'total_rank_score', 'is_active', 'created_at'])
             ->when($request->search, fn ($q) =>
                 $q->where('name', 'like', "%{$request->search}%")
                   ->orWhere('email', 'like', "%{$request->search}%")
@@ -54,6 +55,7 @@ class AdminService
     public function getCompanies(Request $request)
     {
         return User::role('company')
+            ->select(['id', 'name', 'email', 'company_name', 'industry', 'is_active', 'created_at'])
             ->when($request->search, fn ($q) =>
                 $q->where('name', 'like', "%{$request->search}%")
                   ->orWhere('company_name', 'like', "%{$request->search}%")

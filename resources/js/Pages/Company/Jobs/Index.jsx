@@ -94,7 +94,7 @@ export default function JobsIndex() {
                         style={{ maxWidth: '300px' }}
                     />
                 </form>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                     {['all', 'active', 'draft', 'expired', 'closed'].map(status => (
                         <button
                             key={status}
@@ -159,7 +159,7 @@ export default function JobsIndex() {
                                     </div>
                                 )}
                                 <span className={getStatusClass(job.status)}>{job.status}</span>
-                                <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
                                     <Link href={`/company/jobs/${job.id}/applicants`} className="btn-sm btn-primary-sm pop-on-active">
                                         Applicants ({job.applications_count || 0})
                                     </Link>

@@ -82,7 +82,7 @@ export default function EditJob() {
                     </div>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 24, alignItems: 'start' }}>
+                <div className="layout-sidebar-right" style={{ gap: 24 }}>
 
                     {/* ── Left: Main Form ─────────────────────────────── */}
                     <form onSubmit={handleSubmit} data-reveal-stagger="70">

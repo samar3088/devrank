@@ -77,7 +77,7 @@ export default function AdminCategories() {
                 </div>
 
                 <form onSubmit={submit}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                    <div className="grid-2" style={{ gap: 16 }}>
                         <div className="form-group">
                             <label className="form-label">Name <span style={{ color: 'var(--coral)' }}>*</span></label>
                             <input type="text" className={`form-input${form.errors.name ? ' is-error' : ''}`}
@@ -106,7 +106,7 @@ export default function AdminCategories() {
                         {form.errors.description && <div className="form-error">{form.errors.description}</div>}
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                    <div className="grid-2" style={{ gap: 16 }}>
                         <div className="form-group">
                             <label className="form-label">Color</label>
                             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>

@@ -180,8 +180,8 @@ class ScoreService
     public function notifyRankChanges(): int
     {
         $candidates = User::role('candidate')
+            ->where('is_active', true)
             ->orderByDesc('total_rank_score')
-            ->orderBy('id') // stable tie-break
             ->get(['id', 'total_rank_score', 'last_rank_position']);
 
         $notifier = app(NotificationService::class);
@@ -189,8 +189,11 @@ class ScoreService
         $sent = 0;
         $positionUpdates = []; // [id => new position] — flushed in one bulk update
 
-        foreach ($candidates as $candidate) {
-            $position++;
+        foreach ($candidates as $i => $candidate) {
+            // Equal scores share a rank, as in CredentialService::globalRank().
+            if ($i === 0 || $candidate->total_rank_score !== $candidates[$i - 1]->total_rank_score) {
+                $position = $i + 1;
+            }
             $previous = $candidate->last_rank_position;
 
             // Only notify on a genuine climb (smaller position = better) after a

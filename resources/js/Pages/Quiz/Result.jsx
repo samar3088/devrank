@@ -62,7 +62,7 @@ export default function QuizResult() {
                     </div>
 
                     {/* Stats */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, background: 'var(--border)', borderRadius: 'var(--r)', overflow: 'hidden', marginBottom: 20 }}>
+                    <div className="grid-4" style={{ gap: 2, background: 'var(--border)', borderRadius: 'var(--r)', overflow: 'hidden', marginBottom: 20 }}>
                         {[
                             { label: 'Score',    value: <><CountUp end={attempt.score} />/{quiz.total_marks}</>, color: 'var(--cyan)' },
                             { label: 'Correct',  value: <><CountUp end={correctCount} />/{answers.length}</>,    color: 'var(--emerald)' },

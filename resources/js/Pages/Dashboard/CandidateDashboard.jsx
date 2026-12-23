@@ -32,7 +32,7 @@ export default function CandidateDashboard() {
                             {' '}of {stats?.total_candidates?.toLocaleString() ?? 0} candidates
                         </p>
                     </div>
-                    <div style={{ display: 'flex', gap: 10 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                         <Link href={`/candidate/${user?.id}`} className="btn btn-ghost btn-sm">
                             View Public Profile
                         </Link>
@@ -87,7 +87,7 @@ export default function CandidateDashboard() {
                 <MatchesCard matches={stats?.job_matches ?? []} openToWork={stats?.open_to_work} anonymous={stats?.anonymous} />
 
                 {/* ── Top Stats Row ──────────────────────────────── */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 24 }} data-reveal-stagger="80">
+                <div className="grid-4" style={{ gap: 14, marginBottom: 24 }} data-reveal-stagger="80">
                     <StatCard
                         label="Rank Score"
                         value={<CountUp end={stats?.rank_score ?? 0} />}
@@ -124,7 +124,7 @@ export default function CandidateDashboard() {
                 </div>
 
                 {/* ── Rank Chart + Pending Actions ──────────────── */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
+                <div className="grid-2" style={{ gap: 20, marginBottom: 20 }}>
 
                     {/* Rank chart */}
                     <div className="dash-card hover-lift" data-reveal>
@@ -199,7 +199,7 @@ export default function CandidateDashboard() {
                 </div>
 
                 {/* ── Demand Signals + Tag Rankings ─────────────── */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
+                <div className="grid-2" style={{ gap: 20, marginBottom: 20 }}>
 
                     {/* Demand Signals */}
                     <div className="dash-card hover-lift" data-reveal>

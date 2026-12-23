@@ -45,7 +45,7 @@ export default function Home() {
                                 {top.slice(0, 3).map((dev, i) => (
                                     <Link key={dev.id} href={`/candidate/${dev.id}`} className={`hcard hcard-${i + 1}`}>
                                         <div className="hcard-rank-row" style={{ marginBottom: 0 }}>
-                                            <div className={`rank-badge ${MEDALS[i]}`}>#{i + 1}</div>
+                                            <div className={`rank-badge ${MEDALS[i]}`}>#{dev.rank}</div>
                                             <div className="home-avatar">{initials(dev.name)}</div>
                                             <div>
                                                 <div className="hcard-name">{dev.name}</div>
@@ -107,7 +107,7 @@ export default function Home() {
                                     <span key={heading} style={{fontSize:'12px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>{heading}</span>
                                 ))}
                             </div>
-                            {top.map((dev, i) => <LeaderboardRow key={dev.id} dev={dev} rank={i + 1} aiEnabled={aiEnabled} />)}
+                            {top.map(dev => <LeaderboardRow key={dev.id} dev={dev} rank={dev.rank} aiEnabled={aiEnabled} />)}
                         </div>
                     </div>
                 </section>

@@ -12,10 +12,11 @@ class PublicProfileService
     // ── Candidate public profile ─────────────────────────────────
     public function getCandidateProfile(int $userId): array
     {
-        $user = User::where('id', $userId)
+        $user = User::role('candidate')
+            ->where('id', $userId)
             ->where('is_active', true)
             ->select([
-                'id', 'name', 'headline', 'location', 'bio',
+                'id', 'name', 'headline', 'location', 'show_location', 'bio',
                 'years_of_experience', 'open_to_work', 'anonymous', 'total_rank_score',
                 'human_score', 'github_url', 'linkedin_url',
                 'email', 'avatar',
@@ -32,6 +33,9 @@ class PublicProfileService
             $user->email        = null;
             $user->github_url   = null;
             $user->linkedin_url = null;
+            if (! $user->show_location) {
+                $user->location = null;
+            }
         }
 
         // Bias-reduced hiring (#3): an anonymous candidate's identity (name /
@@ -91,8 +95,10 @@ class PublicProfileService
     // ── Company public profile ────────────────────────────────────
     public function getCompanyProfile(int $userId): array
     {
-        $user = User::where('id', $userId)
+        $user = User::role('company')
+            ->where('id', $userId)
             ->where('is_active', true)
+            ->select('id', 'company_name', 'company_description', 'company_size', 'company_website', 'industry', 'location', 'trust_score', 'created_at')
             ->firstOrFail();
 
         $activeJobs = $user->jobListings()

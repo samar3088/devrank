@@ -84,6 +84,27 @@ class AnonymityService
         return ! in_array($candidateId, (array) $revealSet, true);
     }
 
+    /** The name to use for this candidate in something $viewer will read. */
+    public function nameFor(User $candidate, ?User $viewer): string
+    {
+        return $candidate->anonymous && ! ($viewer && $this->canReveal($candidate->id, $viewer))
+            ? $this->handle($candidate->id)
+            : $candidate->name;
+    }
+
+    /** Mask the people in a list for the current viewer. Load them with "anonymous". */
+    public function maskUsers(iterable $users): void
+    {
+        $revealSet = $this->revealSet();
+        foreach (collect($users)->filter()->unique(fn ($u) => spl_object_id($u)) as $u) {
+            if ($this->shouldMask($u->id, (bool) $u->anonymous, $revealSet)) {
+                $u->name = $this->handle($u->id);
+                $u->avatar = null;
+            }
+            unset($u->anonymous);
+        }
+    }
+
     /** Stable, non-reversible pseudonym for a masked candidate. */
     public function handle(int $candidateId): string
     {

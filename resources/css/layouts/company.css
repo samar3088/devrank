@@ -5,7 +5,7 @@
 /* ── Dashboard Layout Grid ───────────────────────────────── */
 .dash-layout {
     display: grid;
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: 220px minmax(0, 1fr);
     gap: 28px;
     align-items: start;
 }
@@ -141,7 +141,7 @@
 
 @media (max-width: 768px) {
     .dash-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
     .dash-sidebar {
         position: static;

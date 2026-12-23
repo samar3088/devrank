@@ -11,6 +11,8 @@ export default function MainLayout({ children }) {
 
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const navRef = useRef(null);
 
     const isAdmin     = roles.includes('super_admin') || roles.includes('sub_admin');
     const isCompany   = roles.includes('company');
@@ -32,9 +34,17 @@ export default function MainLayout({ children }) {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
                 setDropdownOpen(false);
             }
+            if (!navRef.current?.contains(event.target)) setMenuOpen(false);
+        }
+        function handleEscape(event) {
+            if (event.key === 'Escape') setMenuOpen(false);
         }
         document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleEscape);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleEscape);
+        };
     }, []);
 
     function getNavLinks() {
@@ -86,7 +96,7 @@ export default function MainLayout({ children }) {
     return (
         <>
             <PageLoader />
-            <nav className={`navbar${isAdmin ? ' navbar--admin' : ''}`}>
+            <nav ref={navRef} className={`navbar${isAdmin ? ' navbar--admin' : ''}`}>
                 <div className="navbar-inner">
 
                     {/* Logo — signed-in users land on their dashboard, guests on home */}
@@ -95,13 +105,14 @@ export default function MainLayout({ children }) {
                         <span className="nav-logo-text">Dev<span>Rank</span></span>
                     </Link>
 
-                    {/* Nav Links */}
-                    <div className="nav-links">
+                    {/* Nav Links (on a phone: a panel opened by the menu button) */}
+                    <div id="nav-links" className={`nav-links${menuOpen ? ' open' : ''}`}>
                         {getNavLinks().map(link => (
                             <Link
                                 key={link.href}
                                 href={link.href}
                                 className={`nav-link ${isActive(link.href) ? 'active' : ''}`}
+                                onClick={() => setMenuOpen(false)}
                             >
                                 {link.label}
                             </Link>
@@ -235,6 +246,10 @@ export default function MainLayout({ children }) {
                                 <Link href="/account" className="nav-btn-primary">Get Started</Link>
                             </>
                         )}
+                        <button type="button" className="nav-menu-btn" aria-label="Menu" aria-expanded={menuOpen} aria-controls="nav-links"
+                            onClick={() => { setDropdownOpen(false); setMenuOpen(o => !o); }}>
+                            {menuOpen ? '✕' : '☰'}
+                        </button>
                     </div>
                 </div>
             </nav>

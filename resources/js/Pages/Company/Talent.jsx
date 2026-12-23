@@ -33,9 +33,9 @@ export default function Talent() {
                     <>
                         <div className="dash-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
                             <h4>Matches</h4>
-                            <label style={{ fontSize: 13, color: 'var(--text3)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <label style={{ fontSize: 13, color: 'var(--text3)', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', maxWidth: '100%' }}>
                                 Match to
-                                <select className="form-input" value={selectedJobId ?? ''} onChange={selectJob} style={{ width: 'auto', padding: '6px 10px', fontSize: 13 }}>
+                                <select className="form-input" value={selectedJobId ?? ''} onChange={selectJob} style={{ flex: 1, minWidth: 0, padding: '6px 10px', fontSize: 13 }}>
                                     {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}
                                 </select>
                             </label>
@@ -54,7 +54,7 @@ export default function Talent() {
                                                 {m.candidate.masked && <span title="Anonymous — evaluated on merit until they accept your interest" style={{ marginLeft: 6, fontSize: 11, color: 'var(--text3)' }}>🕶 anonymous</span>}
                                             </div>
                                             <div style={{ fontSize: 13, color: 'var(--text3)' }}>
-                                                {m.candidate.headline || 'Developer'}{m.candidate.experience ? ` · ${m.candidate.experience}` : ''}{m.candidate.masked ? '' : ` · ${m.candidate.location || 'Location N/A'}`}
+                                                {m.candidate.headline || 'Developer'}{m.candidate.experience ? ` · ${m.candidate.experience}` : ''}{m.candidate.location ? ` · ${m.candidate.location}` : ''}
                                             </div>
                                         </div>
                                         <span className="app-score" style={{ marginRight: 10 }}>{m.candidate.rank_score.toLocaleString()} pts</span>

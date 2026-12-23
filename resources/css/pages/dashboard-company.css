@@ -131,6 +131,7 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: 18px;
+    gap: 10px;
 }
 
 .dash-card-header h4 {
@@ -375,11 +376,15 @@ a.app-contact-chip:hover {
 }
 
 @media (max-width: 768px) {
+    .app-row,
+    .app-right {
+        flex-wrap: wrap;
+    }
     .stats-grid-4 {
         grid-template-columns: repeat(2, 1fr);
     }
     .dash-grid-2 {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
     .dash-header {
         flex-direction: column;

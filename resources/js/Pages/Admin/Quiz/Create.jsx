@@ -95,7 +95,7 @@ export default function AdminQuizCreate() {
                     <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 24, marginBottom: 16 }} data-reveal>
                         <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--text3)', marginBottom: 20 }}>Settings</div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                        <div className="grid-2" style={{ gap: 16 }}>
                             <div className="form-group">
                                 <label className="form-label">Difficulty <span style={{ color: 'var(--coral)' }}>*</span></label>
                                 <select className="form-select" value={form.data.difficulty}

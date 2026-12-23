@@ -77,7 +77,7 @@ export default function QuizShow() {
                     )}
 
                     {/* Stats */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1, background: 'var(--border)', borderRadius: 'var(--r)', overflow: 'hidden', marginBottom: 28 }}>
+                    <div className="grid-4" style={{ gap: 1, background: 'var(--border)', borderRadius: 'var(--r)', overflow: 'hidden', marginBottom: 28 }}>
                         {[
                             { icon: '📝', label: 'Questions',  value: <CountUp end={quiz.questions_count} /> },
                             { icon: '⏱',  label: 'Time Limit', value: <CountUp end={quiz.time_limit_minutes} suffix=" min" /> },

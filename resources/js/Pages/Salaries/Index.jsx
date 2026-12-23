@@ -66,13 +66,13 @@ export default function SalariesIndex() {
                             from <CountUp end={data.shared_count} /> shared verified {data.shared_count === 1 ? 'offer' : 'offers'}
                         </span>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14, marginTop: 8 }}>
+                    <div className="grid-2" style={{ gap: 14, marginTop: 8 }}>
                         <Stat label="Median (annual)" value={money(data.overall.median, cur)} big color="var(--cyan)" />
                         <Stat label="Typical range (25th–75th)" value={`${money(data.overall.p25, cur)} – ${money(data.overall.p75, cur)}`} color="var(--text)" />
                     </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+                <div className="grid-2" style={{ gap: 20 }}>
                     <Breakdown title="By experience level" rows={data.by_level} cur={cur} min={data.min_sample} />
                     <Breakdown title="By role" rows={data.by_role} cur={cur} min={data.min_sample} />
                 </div>

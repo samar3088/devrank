@@ -72,8 +72,23 @@ class CredentialService
     public function globalRank(User $user): int
     {
         return User::role('candidate')
+            ->where('is_active', true)
             ->where('total_rank_score', '>', $user->total_rank_score)
             ->count() + 1;
+    }
+
+    /** Leaderboard position for each score, in one query. No points means no rank. */
+    public function ranksForScores(iterable $scores): array
+    {
+        $scores = collect($scores)->map(fn ($s) => (int) $s)->filter()->unique()->values();
+        if ($scores->isEmpty()) {
+            return [];
+        }
+        $row = User::role('candidate')->where('is_active', true)->toBase()
+            ->selectRaw($scores->map(fn ($s, $i) => "COALESCE(SUM(total_rank_score > ?), 0) + 1 AS r{$i}")->implode(', '), $scores->all())
+            ->first();
+
+        return $scores->mapWithKeys(fn ($s, $i) => [$s => (int) $row->{"r{$i}"}])->all();
     }
 
     /** Rank as "top X%": first of 40 is the top 3%, last is the top 100%. */
@@ -84,12 +99,12 @@ class CredentialService
 
     /**
      * Everything the public verify page shows — already-public data only
-     * (no email/phone/resume/links). Also used to feed badge values.
+     * (no email/phone/resume/links). Identity follows the same rule as the profile.
      */
     public function verifyData(User $user): array
     {
         $rank  = $this->globalRank($user);
-        $total = User::role('candidate')->count();
+        $total = User::role('candidate')->where('is_active', true)->count();
 
         $acceptedAnswers = Reply::where('user_id', $user->id)->where('is_accepted', true)->count();
         $likesReceived   = (int) Reply::where('user_id', $user->id)->where('status', 'visible')->sum('likes_count');
@@ -99,13 +114,17 @@ class CredentialService
 
         $tags = app(TagRankingService::class)->forCandidate($user->id, 5);
 
+        $anon = app(AnonymityService::class);
+        $revealed = $anon->canReveal($user->id);
+        $masked = $user->anonymous && ! $revealed;
+
         return [
             'token_owner' => [
                 'id'        => $user->id,
-                'name'      => $user->name,
+                'name'      => $masked ? $anon->handle($user->id) : $user->name,
                 'headline'  => $user->headline,
-                'avatar'    => $user->avatar,
-                'location'  => $user->location,
+                'avatar'    => $masked ? null : $user->avatar,
+                'location'  => $revealed || ($user->show_location && ! $masked) ? $user->location : null,
             ],
             'rank'            => $rank,
             'total'           => $total,

@@ -14,7 +14,7 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
 
     protected $fillable = [
         'name', 'email', 'password', 'phone', 'avatar', 'bio',
-        'location', 'website', 'github_url', 'linkedin_url',
+        'location', 'show_location', 'website', 'github_url', 'linkedin_url',
         'headline', 'experience_level', 'years_of_experience',
         'open_to_work', 'anonymous', 'preferred_job_type', 'preferred_location', 'salary_expectation',
         'company_name', 'company_website', 'company_size', 'industry',
@@ -37,6 +37,7 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
             'is_active' => 'boolean',
             'open_to_work' => 'boolean',
             'anonymous' => 'boolean',
+            'show_location' => 'boolean',
             'total_rank_score' => 'integer',
             'human_score' => 'decimal:2',
             'trust_score' => 'integer',
