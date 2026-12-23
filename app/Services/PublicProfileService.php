@@ -18,7 +18,7 @@ class PublicProfileService
                 'id', 'name', 'headline', 'location', 'bio',
                 'years_of_experience', 'open_to_work', 'anonymous', 'total_rank_score',
                 'human_score', 'github_url', 'linkedin_url',
-                'resume_path as resume_url', 'email', 'avatar',
+                'email', 'avatar',
             ])
             ->firstOrFail();
 
@@ -26,11 +26,10 @@ class PublicProfileService
         // to the candidate, an admin, or a company whose interest they ACCEPTED.
         $contactUnlocked = app(AnonymityService::class)->canReveal($userId);
 
-        // Contact details (email / resume / social links) are PRIVATE — nulled
+        // Contact details (email / social links) are PRIVATE — nulled
         // here so the data never reaches an unauthorised client.
         if (! $contactUnlocked) {
             $user->email        = null;
-            $user->resume_url   = null;
             $user->github_url   = null;
             $user->linkedin_url = null;
         }
@@ -100,7 +99,6 @@ class PublicProfileService
             ->where('status', 'active')
             ->with('tags:id,name,slug')
             ->latest()
-            ->limit(5)
             ->get();
 
         // All job ids once (was re-querying jobListings() for ids and again for

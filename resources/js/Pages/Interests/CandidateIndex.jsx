@@ -30,8 +30,8 @@ export default function CandidateIndex({ requests, pending }) {
                         <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                     </svg>
                     <span>
-                        Your full profile (resume, email, phone, experience) is hidden until you accept.
-                        Companies only see your public ranking and tags before you accept.
+                        Your email, GitHub and LinkedIn are hidden until you accept.
+                        A company gets a résumé only when you apply to one of its jobs.
                     </span>
                 </div>
 

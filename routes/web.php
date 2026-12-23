@@ -16,10 +16,9 @@ use App\Http\Controllers\QuizAttemptController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\QuizController as AdminQuizController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 // ── Public ───────────────────────────────────────────────────────
-Route::get('/', fn () => Inertia::render('Home'));
+Route::get('/', \App\Http\Controllers\HomeController::class);
 Route::get('/login',    fn () => redirect('/account'))->name('login.redirect');
 Route::get('/register', fn () => redirect('/account'));
 Route::get('/account',  [AuthController::class, 'showAccount'])->name('account');
@@ -123,6 +122,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/mock-interview',               [\App\Http\Controllers\MockInterviewController::class, 'store'])->middleware('throttle:10,1')->name('mock.store');
         Route::get('/mock-interview/{mock}',         [\App\Http\Controllers\MockInterviewController::class, 'show'])->name('mock.show');
         Route::post('/mock-interview/{mock}/submit', [\App\Http\Controllers\MockInterviewController::class, 'submit'])->middleware('throttle:10,1')->name('mock.submit');
+        Route::get('/candidate/saved-searches',   [\App\Http\Controllers\SavedSearchController::class, 'index'])->name('saved-search.index');
         Route::post('/candidate/saved-searches',  [\App\Http\Controllers\SavedSearchController::class, 'store'])->name('saved-search.store');
         Route::delete('/candidate/saved-searches/{savedSearch}', [\App\Http\Controllers\SavedSearchController::class, 'destroy'])->name('saved-search.destroy');
         // Verified hire outcomes (#11) — confirm/decline a hire a company recorded
@@ -141,6 +141,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Own details
         Route::get('/candidate/profile', [\App\Http\Controllers\CandidateProfileController::class, 'edit'])->name('candidate.profile.edit');
         Route::put('/candidate/profile', [\App\Http\Controllers\CandidateProfileController::class, 'update'])->name('candidate.profile.update');
+        Route::post('/candidate/documents',              [\App\Http\Controllers\CandidateDocumentController::class, 'store'])->middleware('throttle:20,1')->name('candidate.documents.store');
+        Route::get('/candidate/documents/{document}',    [\App\Http\Controllers\CandidateDocumentController::class, 'show'])->whereNumber('document')->name('candidate.documents.show');
+        Route::put('/candidate/documents/{document}',    [\App\Http\Controllers\CandidateDocumentController::class, 'update'])->whereNumber('document')->name('candidate.documents.update');
+        Route::delete('/candidate/documents/{document}', [\App\Http\Controllers\CandidateDocumentController::class, 'destroy'])->whereNumber('document')->name('candidate.documents.destroy');
         // Jobs
         Route::get('/saved-jobs',         [\App\Http\Controllers\SavedJobController::class, 'index'])->name('saved-jobs.index');
         Route::post('/jobs/{job}/save',   [\App\Http\Controllers\SavedJobController::class, 'store'])->whereNumber('job')->name('jobs.save');
@@ -183,6 +187,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/jobs/{job}/applicants',             [\App\Http\Controllers\Company\JobController::class, 'applicants'])->name('jobs.applicants');
         Route::put('/applications/{application}/status', [\App\Http\Controllers\Company\JobController::class, 'updateApplicationStatus'])->name('applications.status');
         // Record a verified hire (#11)
+        Route::get('/applications/{application}/resume', [\App\Http\Controllers\Company\JobController::class, 'resume'])->name('applications.resume');
         Route::post('/applications/{application}/hire',  [\App\Http\Controllers\Company\JobController::class, 'hire'])->name('applications.hire');
     });
 

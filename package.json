@@ -4,7 +4,8 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test:jsx": "node tests/js/check-jsx-imports.mjs"
+        "test:jsx": "node tests/js/check-jsx-imports.mjs",
+        "test:pages": "node --test tests/js/pages.test.mjs"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

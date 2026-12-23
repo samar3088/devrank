@@ -15,7 +15,7 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
     protected $fillable = [
         'name', 'email', 'password', 'phone', 'avatar', 'bio',
         'location', 'website', 'github_url', 'linkedin_url',
-        'headline', 'resume_path', 'experience_level', 'years_of_experience',
+        'headline', 'experience_level', 'years_of_experience',
         'open_to_work', 'anonymous', 'preferred_job_type', 'preferred_location', 'salary_expectation',
         'company_name', 'company_website', 'company_size', 'industry',
         'company_description', 'company_logo',
@@ -64,6 +64,11 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
     }
 
     // ── Job Relations ───────────────────────────────
+    public function documents()
+    {
+        return $this->hasMany(CandidateDocument::class);
+    }
+
     public function jobListings()
     {
         return $this->hasMany(JobListing::class);

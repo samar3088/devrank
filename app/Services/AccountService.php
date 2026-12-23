@@ -78,6 +78,7 @@ class AccountService
                                        ->select('id', 'role_title', 'status', 'offered_salary', 'salary_currency', 'salary_period', 'salary_shared', 'starts_on', 'created_at'),
             'mock_interviews'    => \App\Models\MockInterview::where('user_id', $user->id)
                                        ->select('id', 'company_name', 'role', 'status', 'ai_graded', 'overall_score', 'transcript', 'summary', 'created_at'),
+            'documents'          => $user->documents()->select('id', 'type', 'name', 'body', 'created_at')->orderBy('id'),
             'saved_searches'     => $user->savedSearches()->select('id', 'name', 'filters', 'alerts', 'created_at'),
             'saved_jobs'         => $user->savedJobs()->select('jobs_listing.id', 'jobs_listing.title', 'jobs_listing.slug'),
             'interview_reviews'  => \App\Models\InterviewReview::where('user_id', $user->id)
@@ -164,6 +165,9 @@ class AccountService
      */
     public function eraseAccount(User $user): void
     {
+        $files = $user->documents()->whereNotNull('path')->pluck('path')
+            ->merge($user->jobApplications()->withTrashed()->whereNotNull('resume_path')->pluck('resume_path'));
+
         DB::transaction(function () use ($user) {
             $anonEmail = 'deleted+' . $user->id . '@deleted.local';
 
@@ -207,13 +211,15 @@ class AccountService
             \App\Models\MockInterview::where('user_id', $user->id)->delete();   // transcripts = their own words
             $user->savedJobs()->detach();                                       // bookmarked jobs
             $user->savedSearches()->delete();                                   // saved job filters
+            \App\Models\UserNotification::where('user_id', $user->id)->orWhere('actor_id', $user->id)->delete(); // theirs, and those naming them
             DB::table('credential_tokens')->where('user_id', $user->id)->delete();
             \App\Models\ProfileViewLog::where('candidate_id', $user->id)->update(['ip_address' => null]);
 
             // Scrub personal data from their job applications (résumé, cover letter,
             // and the shared-contact consent) — the application row itself is kept
             // so the company's pipeline history stays intact.
-            $user->jobApplications()->update([
+            $user->documents()->delete();
+            $user->jobApplications()->withTrashed()->update([
                 'resume_path'   => null,
                 'cover_letter'  => null,
                 'shared_fields' => null,
@@ -222,5 +228,8 @@ class AccountService
             // Soft-delete the account itself.
             $user->delete();
         });
+
+        // Files go last: a failed transaction must not leave records without them.
+        app(CandidateDocumentService::class)->deleteFiles($files->all());
     }
 }

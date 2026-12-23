@@ -1,25 +1,23 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
 import { FullFooter } from '@/Components/Footer';
 import CountUp from '@/Components/CountUp';
+import { formatSalary } from '@/lib/salary';
 
 export default function CompanyProfile() {
     const { company, active_jobs, jobs_count, total_jobs_posted, verified_hires, response_rate } = usePage().props;
     const [activeTab, setActiveTab] = useState('trust');
+    const tabs = useRef(null);
+
+    function showJobs() {
+        setActiveTab('jobs');
+        tabs.current.scrollIntoView();
+    }
 
     function getInitials(name) {
         if (!name) return '?';
         return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-    }
-
-    function formatSalary(min, max, currency) {
-        if (!min && !max) return null;
-        if (currency === 'INR') {
-            if (min && max) return `₹${(min / 100000).toFixed(0)}–${(max / 100000).toFixed(0)} LPA`;
-            if (min) return `₹${(min / 100000).toFixed(0)}L+`;
-        }
-        return null;
     }
 
     const trustScore = company.trust_score || 0;
@@ -47,8 +45,7 @@ export default function CompanyProfile() {
                                     </div>
                                     {/* Buttons */}
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                                        <button className="profile-btn-primary">View Open Jobs</button>
-                                        <button className="profile-btn-outline">Follow</button>
+                                        <button className="profile-btn-primary" onClick={showJobs}>View Open Jobs</button>
                                     </div>
                                     {/* Row 3: Badges */}
                                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
@@ -90,10 +87,8 @@ export default function CompanyProfile() {
                         </div>
 
                         {/* Tabs */}
-                        <div className="profile-tabs" data-reveal="fade">
+                        <div className="profile-tabs" data-reveal="fade" ref={tabs} style={{ scrollMarginTop: 'calc(var(--nav-h) + 12px)' }}>
                             <button className={`profile-tab ${activeTab === 'trust' ? 'active' : ''}`} onClick={() => setActiveTab('trust')}>🏆 Trust Score</button>
-                            <button className={`profile-tab ${activeTab === 'reviews' ? 'active' : ''}`} onClick={() => setActiveTab('reviews')}>⭐ Reviews (28)</button>
-                            <button className={`profile-tab ${activeTab === 'interviews' ? 'active' : ''}`} onClick={() => setActiveTab('interviews')}>🎯 Interviews (42)</button>
                             <button className={`profile-tab ${activeTab === 'jobs' ? 'active' : ''}`} onClick={() => setActiveTab('jobs')}>💼 Open Jobs</button>
                             <button className={`profile-tab ${activeTab === 'about' ? 'active' : ''}`} onClick={() => setActiveTab('about')}>ℹ️ About</button>
                         </div>
@@ -132,20 +127,6 @@ export default function CompanyProfile() {
                             </div>
                         )}
 
-                        {/* Reviews Tab */}
-                        {activeTab === 'reviews' && (
-                            <div className="dash-card">
-                                <p style={{ textAlign: 'center', padding: '40px', color: 'var(--text3)' }}>No reviews yet. Reviews appear after candidates complete the interview process.</p>
-                            </div>
-                        )}
-
-                        {/* Interviews Tab */}
-                        {activeTab === 'interviews' && (
-                            <div className="dash-card">
-                                <p style={{ textAlign: 'center', padding: '40px', color: 'var(--text3)' }}>No interview experiences shared yet.</p>
-                            </div>
-                        )}
-
                         {/* Open Jobs Tab */}
                         {activeTab === 'jobs' && (
                             <div data-reveal-stagger="70">
@@ -172,8 +153,8 @@ export default function CompanyProfile() {
                                                 )}
                                             </div>
                                             <div className="pub-job-actions">
-                                                {formatSalary(job.salary_min, job.salary_max, job.salary_currency) && (
-                                                    <div className="pub-job-salary">{formatSalary(job.salary_min, job.salary_max, job.salary_currency)}</div>
+                                                {formatSalary(job) && (
+                                                    <div className="pub-job-salary">{formatSalary(job)}</div>
                                                 )}
                                                 <Link href={`/jobs/${job.slug}`} className="btn-sm btn-primary-sm">Apply</Link>
                                             </div>
@@ -219,9 +200,8 @@ export default function CompanyProfile() {
                         <div className="profile-sidebar-card">
                             <h4 style={{ marginBottom: '12px' }}>Quick Actions</h4>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                <Link href="/jobs" className="profile-btn-primary" style={{ justifyContent: 'center' }}>View {active_jobs?.length || 0} Open Jobs</Link>
+                                <button className="profile-btn-primary" style={{ justifyContent: 'center' }} onClick={showJobs}>View {active_jobs?.length || 0} Open Jobs</button>
                                 <Link href="/interviews" className="profile-btn-outline" style={{ justifyContent: 'center' }}>Read Interview Reviews</Link>
-                                <button className="profile-btn-outline" style={{ justifyContent: 'center', background: 'transparent', border: 'none', color: 'var(--text3)' }}>Follow Company</button>
                             </div>
                         </div>
 

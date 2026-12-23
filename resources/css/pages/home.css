@@ -142,35 +142,6 @@
     color: var(--cyan);
 }
 
-.hcard-bars {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.hcard-bar-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 11px;
-    color: var(--text2);
-}
-
-.hcard-bar-row .bar {
-    flex: 1;
-    height: 4px;
-    background: var(--surface2);
-    border-radius: 2px;
-    overflow: hidden;
-}
-
-.hcard-bar-row .bar span {
-    display: block;
-    height: 100%;
-    border-radius: 2px;
-    background: var(--cyan);
-}
-
 /* ── Shared Section Styles ────────────────────────────── */
 .home-section {
     padding: 96px 0;
@@ -270,14 +241,6 @@
     overflow: hidden;
 }
 
-.lb-header {
-    padding: 20px 24px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
 .lb-row {
     display: grid;
     grid-template-columns: 48px 1fr;
@@ -302,43 +265,6 @@
     font-size: 14px;
     color: var(--cyan);
     font-weight: 600;
-}
-
-/* ── Badges ───────────────────────────────────────────── */
-.home-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 10px;
-    border-radius: 100px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-}
-
-.home-badge-violet {
-    background: var(--violet-soft);
-    color: var(--violet-bright);
-    border: 1px solid var(--violet-border);
-}
-
-.home-badge-muted {
-    background: var(--surface2);
-    color: var(--text2);
-    border: 1px solid var(--border);
-}
-
-.home-badge-gold {
-    background: rgba(240, 201, 110, .09);
-    color: var(--champagne);
-    border: 1px solid rgba(240, 201, 110, .25);
-}
-
-.home-badge-green {
-    background: rgba(52, 235, 160, .09);
-    color: var(--emerald);
-    border: 1px solid rgba(52, 235, 160, .22);
 }
 
 /* ── Rank Badges ──────────────────────────────────────── */
@@ -437,13 +363,6 @@
 }
 
 /* ── Company Trust System ─────────────────────────────── */
-.trust-section-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 64px;
-    align-items: center;
-}
-
 .trust-eyebrow {
     font-size: 12px;
     font-weight: 700;
@@ -471,30 +390,6 @@
     font-size: 13px;
     font-weight: 500;
     color: var(--text2);
-}
-
-.trust-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-xl);
-    text-align: center;
-    padding: 40px 32px;
-}
-
-.trust-gauge-score {
-    font-size: 3.2rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.05em;
-    color: var(--violet-bright);
-}
-
-.trust-gauge-label {
-    font-size: 11px;
-    color: var(--text3);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-top: 4px;
 }
 
 .pillar-bars {
@@ -539,51 +434,6 @@
     width: 40px;
     text-align: right;
     flex-shrink: 0;
-}
-
-/* ── Testimonials ─────────────────────────────────────── */
-.testimonial-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
-}
-
-.testimonial {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    padding: 24px;
-}
-
-.testimonial-stars {
-    color: var(--champagne);
-    letter-spacing: 1px;
-    font-size: 14px;
-    margin-bottom: 16px;
-}
-
-.testimonial-text {
-    font-size: 15px;
-    color: var(--text2);
-    line-height: 1.7;
-    margin-bottom: 20px;
-    font-style: italic;
-}
-
-.testimonial-author {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.testimonial-name {
-    font-weight: 600;
-    font-size: 14px;
-}
-
-.testimonial-role {
-    font-size: 12px;
-    color: var(--text3);
 }
 
 /* ── CTA Banner ───────────────────────────────────────── */
@@ -735,13 +585,6 @@
     background: rgba(255, 255, 255, .04);
 }
 
-/* ── Divider ──────────────────────────────────────────── */
-.home-divider {
-    border: none;
-    border-top: 1px solid var(--border);
-    margin: 24px 0;
-}
-
 /* ── Responsive ───────────────────────────────────────── */
 @media (max-width: 768px) {
     .hero-inner {
@@ -755,12 +598,6 @@
         padding: 60px 0 40px;
     }
     .how-grid {
-        grid-template-columns: 1fr;
-    }
-    .trust-section-grid {
-        grid-template-columns: 1fr;
-    }
-    .testimonial-grid {
         grid-template-columns: 1fr;
     }
     .footer-grid {

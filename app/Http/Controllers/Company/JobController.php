@@ -9,6 +9,8 @@ use App\Services\HireService;
 use App\Services\JobService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class JobController extends Controller
@@ -67,8 +69,8 @@ class JobController extends Controller
             'experience_level' => ['nullable', 'in:junior,mid,senior,lead,principal'],
             'experience_range' => ['nullable', 'string', 'max:50'],
             'salary_min' => ['nullable', 'integer', 'min:0'],
-            'salary_max' => ['nullable', 'integer', 'min:0', 'gte:salary_min'],
-            'salary_currency' => ['nullable', 'string', 'max:3'],
+            'salary_max' => ['nullable', 'integer', 'min:0', Rule::when($request->filled('salary_min'), 'gte:salary_min')],
+            'salary_currency' => ['nullable', 'alpha:ascii', 'size:3'],
             'salary_period' => ['nullable', 'in:yearly,monthly,hourly'],
             'tags' => ['nullable', 'array', 'max:10'],
             'tags.*' => ['integer', 'exists:tags,id'],
@@ -120,7 +122,7 @@ class JobController extends Controller
         $validated = $request->validate([
             'title'            => ['required', 'string', 'max:255'],
             'description'      => ['required', 'string', 'min:30'],
-            'requirements'     => ['required', 'string', 'min:10'],
+            'requirements'     => ['nullable', 'string'],
             'benefits'         => ['nullable', 'string'],
             'job_type'         => ['required', 'in:full-time,part-time,contract,freelance,internship'],
             'work_mode'        => ['required', 'in:onsite,remote,hybrid'],
@@ -128,9 +130,9 @@ class JobController extends Controller
             'experience_level' => ['nullable', 'string', 'max:100'],
             'experience_range' => ['nullable', 'string', 'max:100'],
             'salary_min'       => ['nullable', 'numeric', 'min:0'],
-            'salary_max'       => ['nullable', 'numeric', 'min:0'],
-            'salary_currency'  => ['nullable', 'string', 'size:3'],
-            'salary_period'    => ['nullable', 'in:yearly,monthly'],
+            'salary_max'       => ['nullable', 'numeric', 'min:0', Rule::when($request->filled('salary_min'), 'gte:salary_min')],
+            'salary_currency'  => ['nullable', 'alpha:ascii', 'size:3'],
+            'salary_period'    => ['nullable', 'in:yearly,monthly,hourly'],
             'status'           => ['required', 'in:active,paused,closed'],
             'tags'             => ['nullable', 'array', 'max:10'],
             'tags.*'           => ['integer', 'exists:tags,id'],
@@ -213,6 +215,18 @@ class JobController extends Controller
         );
 
         return back()->with('success', 'Applicant status updated.');
+    }
+
+    /** The résumé sent with an application, for the company that owns the job. */
+    public function resume(JobApplication $application)
+    {
+        abort_unless($application->jobListing?->user_id === Auth::id(), 403);
+        abort_unless($application->resume_path && Storage::disk('local')->exists($application->resume_path), 404);
+
+        return Storage::disk('local')->download(
+            $application->resume_path,
+            "resume-application-{$application->id}.".pathinfo($application->resume_path, PATHINFO_EXTENSION),
+        );
     }
 
     /**

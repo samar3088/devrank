@@ -66,7 +66,7 @@ export default function LeaderboardIndex() {
                     <div className="lb-hero-top">
                         <div>
                             <h1>Developer Leaderboard</h1>
-                            <p>Ranked by verified forum answers, quizzes, interviews, and platform demand signals.</p>
+                            <p>Ranked by points earned from forum answers, quizzes and interview reviews.</p>
                         </div>
                         <div className="lb-hero-stats">
                             <div className="lb-hero-stat">

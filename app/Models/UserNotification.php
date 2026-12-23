@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class UserNotification extends Model
 {
     protected $fillable = [
-        'user_id', 'type', 'title', 'body', 'url', 'icon', 'read_at',
+        'user_id', 'actor_id', 'type', 'title', 'body', 'url', 'icon', 'read_at',
     ];
 
     protected function casts(): array

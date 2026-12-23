@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 // use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\MakesUsers;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
+    use MakesUsers;
+
     /**
      * A basic test example.
      */

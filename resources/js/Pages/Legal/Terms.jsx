@@ -19,7 +19,7 @@ export default function Terms({ entity, updatedAt }) {
 
                     <h2>2. Acceptable use</h2>
                     <ul>
-                        <li>No submitting AI-generated work as your own — the platform verifies human authorship, and gaming your rank is grounds for suspension.</li>
+                        <li>No submitting AI-generated work as your own. Gaming your rank is grounds for suspension.</li>
                         <li>No harassment, spam, scraping, or misleading job postings.</li>
                         <li>Only connect accounts you own (e.g. your own GitHub) and post reviews of interviews you genuinely attended.</li>
                         <li>Companies must give a genuine reason when rejecting a candidate and respond to applications within the stated SLA; conduct affects your trust score.</li>

@@ -11,7 +11,7 @@ class LeaderboardService
     /**
      * Get ranked candidates with filters and pagination
      */
-    public function getCandidates(?string $search = null, $tags = null, int $perPage = 20)
+    public function getCandidates(?string $search = null, $tags = null, int $perPage = 20, ?int $page = null)
     {
         // Multi-select skills: one or many tag slugs → candidates with activity
         // in ANY of them (OR match).
@@ -42,7 +42,7 @@ class LeaderboardService
             // columns above aren't clobbered — otherwise Forum/Answers/Likes
             // render 0 for every candidate.
             ->addSelect('id', 'name', 'location', 'years_of_experience', 'total_rank_score', 'human_score', 'avatar', 'anonymous')
-            ->paginate($perPage)
+            ->paginate($perPage, page: $page)
             ->withQueryString();
 
         // Bias-reduced hiring (#3): mask anonymous candidates' identity for

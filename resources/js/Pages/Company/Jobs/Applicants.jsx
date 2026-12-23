@@ -159,7 +159,7 @@ function ApplicantRow({ a, statuses }) {
                     <Link href={`/candidate/${c.id}`} className="link-underline">{c.name}</Link>
                 </div>
                 <div className="app-meta">
-                    {c.headline ? `${c.headline} · ` : ''}{c.location || 'Location N/A'} · applied {a.applied_at}
+                    {c.headline ? `${c.headline} · ` : ''}applied {a.applied_at}
                     {a.sla_overdue && (
                         <span style={{ marginLeft: 8, color: 'var(--rose, #ef4444)', fontWeight: 600 }} title="Past the response SLA — hurting your trust score">
                             ⏰ overdue
@@ -188,8 +188,8 @@ function ApplicantRow({ a, statuses }) {
                     <span title="AI-integrity human score" style={{ fontSize: 12, color: 'var(--emerald)' }}>{Math.round(c.human_score || 0)}% human</span>
                 )}
 
-                {a.resume_path ? (
-                    <a href={`/storage/${a.resume_path}`} target="_blank" rel="noopener noreferrer" className="btn-sm btn-outline-sm pop-on-active">Résumé ↗</a>
+                {a.has_resume ? (
+                    <a href={`/company/applications/${a.id}/resume`} className="btn-sm btn-outline-sm pop-on-active">Résumé ↓</a>
                 ) : (
                     <span style={{ fontSize: 12, color: 'var(--text4)' }}>No résumé</span>
                 )}

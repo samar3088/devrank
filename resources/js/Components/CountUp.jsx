@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 /**
  * Animates a number from 0 to `end` when it first scrolls into view.
+ * After that it follows `end` without animating again.
  * Respects prefers-reduced-motion (renders the final value immediately).
  *
  * Props:
@@ -24,6 +25,8 @@ export default function CountUp({
     const ref = useRef(null);
     const [val, setVal] = useState(0);
     const started = useRef(false);
+    const latest = useRef(target); // a running animation must end on the newest value
+    latest.current = target;
 
     const reduced =
         typeof window !== 'undefined' &&
@@ -31,7 +34,10 @@ export default function CountUp({
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     useEffect(() => {
-        if (started.current) return;
+        if (started.current) {
+            setVal(target);
+            return;
+        }
         const node = ref.current;
         if (!node) return;
 
@@ -52,9 +58,9 @@ export default function CountUp({
                             const p = Math.min((now - t0) / duration, 1);
                             // easeOutExpo
                             const eased = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
-                            setVal(target * eased);
+                            setVal(latest.current * eased);
                             if (p < 1) requestAnimationFrame(tick);
-                            else setVal(target);
+                            else setVal(latest.current);
                         };
                         requestAnimationFrame(tick);
                     }

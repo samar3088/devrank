@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CandidateDocumentService;
 use App\Services\JobService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class JobBoardController extends Controller
@@ -51,7 +53,7 @@ class JobBoardController extends Controller
     /**
      * Public job detail page
      */
-    public function show(string $slug)
+    public function show(string $slug, CandidateDocumentService $documents)
     {
         $job = $this->jobService->getPublicJob($slug);
         $job->increment('views_count');
@@ -60,6 +62,7 @@ class JobBoardController extends Controller
         $canApply = false;
         $shareable = null;
         $isSaved = false;
+        $saved = null;
 
         if (auth()->check() && auth()->user()->isCandidate()) {
             $hasApplied = $this->jobService->hasApplied(auth()->id(), $job->id);
@@ -75,8 +78,8 @@ class JobBoardController extends Controller
                 'location'   => (bool) $u->location,
                 'github'     => (bool) $u->github_url,
                 'linkedin'   => (bool) $u->linkedin_url,
-                'has_resume' => (bool) $u->resume_path,
             ];
+            $saved = $documents->forUser($u);
         }
 
         return Inertia::render('JobBoard/Show', [
@@ -85,6 +88,7 @@ class JobBoardController extends Controller
             'canApply' => $canApply,
             'isSaved' => $isSaved,
             'shareable' => $shareable,
+            'documents' => $saved,
         ]);
     }
 
@@ -97,9 +101,13 @@ class JobBoardController extends Controller
             return back()->with('error', 'Companies cannot apply to jobs.');
         }
 
+        // A file form sends each line break as two characters; the form counts one.
+        $request->merge(['cover_letter' => str_replace("\r\n", "\n", (string) $request->input('cover_letter')) ?: null]);
+
         $validated = $request->validate([
             'cover_letter'    => ['nullable', 'string', 'max:2000'],
             'resume'          => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:5120'], // 5 MB
+            'resume_id'       => ['nullable', 'integer', Rule::exists('candidate_documents', 'id')->where('user_id', $request->user()->id)->where('type', 'resume')],
             'shared_fields'   => ['nullable', 'array'],
             'shared_fields.*' => ['string', 'in:email,phone,location,github,linkedin'],
         ]);
@@ -109,15 +117,15 @@ class JobBoardController extends Controller
             'shared_fields' => array_values($validated['shared_fields'] ?? []),
         ];
 
-        // Optional résumé upload (overrides the profile résumé for this application).
-        if ($request->hasFile('resume')) {
-            $data['resume_path'] = $request->file('resume')->store('resumes', 'public');
-        }
+        // A file uploaded for this job wins over a saved résumé.
+        $data['resume'] = $request->file('resume')
+            ?? (isset($validated['resume_id']) ? $request->user()->documents()->find($validated['resume_id']) : null);
 
         $result = $this->jobService->applyToJob($request->user(), $jobId, $data);
 
         if (!$result['success']) {
-            return back()->with('error', $result['message']);
+            // An error, not only a message, so the form keeps what was typed.
+            return back()->withErrors(['apply' => $result['message']])->with('error', $result['message']);
         }
 
         return back()->with('success', $result['message']);

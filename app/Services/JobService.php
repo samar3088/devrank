@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CandidateDocument;
 use App\Models\JobListing;
 use App\Models\Tag;
 use App\Models\User;
@@ -114,7 +115,7 @@ class JobService
         $job->update([
             'title'            => $validated['title'],
             'description'      => $validated['description'],
-            'requirements'     => $validated['requirements'],
+            'requirements'     => $validated['requirements'] ?? null,
             'benefits'         => $validated['benefits'] ?? null,
             'job_type'         => $validated['job_type'],
             'work_mode'        => $validated['work_mode'],
@@ -249,12 +250,21 @@ class JobService
             return ['success' => false, 'message' => 'You have already applied to this job.'];
         }
 
+        // Stored only now, so a refused application leaves no file behind.
+        $resume     = $data['resume'] ?? null;
+        $resumePath = $resume instanceof CandidateDocument
+            ? $resume->copyForApplication()
+            : $resume?->store('resumes', 'local');
+        if ($resume && ! $resumePath) {
+            return ['success' => false, 'message' => 'Your résumé could not be attached. Please upload it again.'];
+        }
+
         // Create application
         $application = \App\Models\JobApplication::create([
             'jobs_listing_id' => $jobId,
             'user_id' => $user->id,
             'cover_letter' => $data['cover_letter'] ?? null,
-            'resume_path' => $data['resume_path'] ?? null,
+            'resume_path' => $resumePath,
             'shared_fields' => $data['shared_fields'] ?? [],
             'status' => 'applied',
         ]);
@@ -298,7 +308,7 @@ class JobService
 
         return $job->applications()
             ->with([
-                'candidate:id,name,email,phone,github_url,linkedin_url,total_rank_score,human_score,resume_path,headline,location',
+                'candidate:id,name,email,phone,github_url,linkedin_url,total_rank_score,human_score,headline,location',
                 'hireOutcome:id,job_application_id,status,offered_salary,salary_currency,salary_period',
             ])
             ->orderByRaw("FIELD(status,'applied','reviewing','shortlisted','interview','offered','hired','rejected','withdrawn')")
@@ -326,7 +336,7 @@ class JobService
                     'status'        => $app->status,
                     'cover_letter'  => $app->cover_letter,
                     'rejection_reason' => $app->rejection_reason,
-                    'resume_path'   => $app->resume_path ?: ($c->resume_path ?? null),
+                    'has_resume'    => (bool) $app->resume_path,
                     'shared_contact' => $sharedContact ?: null,
                     'applied_at'    => optional($app->created_at)->diffForHumans(),
                     'awaiting_response' => $awaiting,
@@ -342,7 +352,6 @@ class JobService
                         'name'        => $c->name,
                         'initials'    => $this->initials($c->name),
                         'headline'    => $c->headline,
-                        'location'    => $c->location,
                         'rank_score'  => (int) $c->total_rank_score,
                         'human_score' => (float) $c->human_score,
                     ] : null,
@@ -439,6 +448,7 @@ class JobService
                 body:  Str::limit($companyName . ' ' . $labels[$status] . ' for ' . $job?->title . '.', 140),
                 url:   '/jobs/' . ($job?->slug ?? ''),
                 icon:  $status === 'rejected' ? '📩' : '✅',
+                actorId: $job?->user_id,
             );
         }
 

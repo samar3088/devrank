@@ -65,8 +65,8 @@ export default function Register({ status }) {
                         <div className="auth-feature">
                             <div className="auth-feature-icon">📊</div>
                             <div>
-                                <div className="auth-feature-title">5-Pillar Verified Rank</div>
-                                <div className="auth-feature-desc">Forum answers, quizzes, interviews, certifications, and demand signals — all verified, none self-reported.</div>
+                                <div className="auth-feature-title">A Rank You Earn</div>
+                                <div className="auth-feature-desc">Your score comes from what you do here: forum answers, quizzes and interview reviews. You cannot type it in yourself.</div>
                             </div>
                         </div>
                         <div className="auth-feature">

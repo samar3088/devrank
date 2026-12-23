@@ -3,8 +3,11 @@ import MainLayout from '@/Layouts/MainLayout';
 import { FullFooter } from '@/Components/Footer';
 import CountUp from '@/Components/CountUp';
 
+const MEDALS = ['gold', 'silver', 'bronze'];
+const initials = name => name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+
 export default function Home() {
-    const { aiEnabled } = usePage().props;
+    const { aiEnabled, stats, top } = usePage().props;
 
     return (
         <MainLayout>
@@ -25,76 +28,35 @@ export default function Home() {
                         </div>
                         <div className="hero-stats" data-reveal>
                             <div>
-                                <div className="hero-stat-value"><CountUp end={24800} suffix="+" /></div>
+                                <div className="hero-stat-value"><CountUp end={stats.developers} /></div>
                                 <div className="hero-stat-label">Ranked Developers</div>
                             </div>
                             <div>
-                                <div className="hero-stat-value"><CountUp end={1340} /></div>
+                                <div className="hero-stat-value"><CountUp end={stats.hiring} /></div>
                                 <div className="hero-stat-label">Companies Hiring</div>
                             </div>
-                            {aiEnabled && (
-                                <div>
-                                    <div className="hero-stat-value"><CountUp end={98} suffix="%" /></div>
-                                    <div className="hero-stat-label">Human-Verified Answers</div>
-                                </div>
-                            )}
                         </div>
                     </div>
 
-                    {/* Hero Card Stack */}
-                    <div className="hero-visual" data-reveal="scale">
-                        <div className="hero-card-stack">
-                            <div className="hcard hcard-1 dr-float">
-                                <div className="hcard-rank-row">
-                                    <div className="rank-badge gold">#1</div>
-                                    <div className="home-avatar">AK</div>
-                                    <div>
-                                        <div className="hcard-name">Arjun Kumar</div>
-                                        <div className="hcard-tag">React · #1 Globally</div>
-                                    </div>
-                                </div>
-                                <div className="hcard-bars">
-                                    <div className="hcard-bar-row">Forum <div className="bar"><span className="bar-grow" data-reveal="none" style={{'--bar-w':'92%'}}></span></div> 92</div>
-                                    <div className="hcard-bar-row">Quiz <div className="bar"><span className="bar-grow" data-reveal="none" style={{'--bar-w':'88%'}}></span></div> 88</div>
-                                    <div className="hcard-bar-row">Interviews <div className="bar"><span className="bar-grow" data-reveal="none" style={{'--bar-w':'95%'}}></span></div> 95</div>
-                                </div>
-                                <div style={{display:'flex',alignItems:'center',gap:'8px',marginTop:'16px'}}>
-                                    {aiEnabled && (
-                                        <div className="human-score">
-                                            <div className="hs-bar"><div className="hs-fill bar-grow" data-reveal="none" style={{'--bar-w':'96%'}}></div></div>
-                                            96% Human
+                    {/* The current top developers */}
+                    {top.length > 0 && (
+                        <div className="hero-visual" data-reveal="scale">
+                            <div className="hero-card-stack">
+                                {top.slice(0, 3).map((dev, i) => (
+                                    <Link key={dev.id} href={`/candidate/${dev.id}`} className={`hcard hcard-${i + 1}`}>
+                                        <div className="hcard-rank-row" style={{ marginBottom: 0 }}>
+                                            <div className={`rank-badge ${MEDALS[i]}`}>#{i + 1}</div>
+                                            <div className="home-avatar">{initials(dev.name)}</div>
+                                            <div>
+                                                <div className="hcard-name">{dev.name}</div>
+                                                <div className="hcard-tag">{dev.score.toLocaleString('en-IN')} points</div>
+                                            </div>
                                         </div>
-                                    )}
-                                    <span className="home-badge home-badge-violet">Verified</span>
-                                </div>
-                            </div>
-
-                            <div className="hcard hcard-2 dr-float-2">
-                                <div className="hcard-rank-row">
-                                    <div className="rank-badge silver">#2</div>
-                                    <div className="home-avatar">PS</div>
-                                    <div>
-                                        <div className="hcard-name">Priya Sharma</div>
-                                        <div className="hcard-tag">Node.js · #2 Globally</div>
-                                    </div>
-                                </div>
-                                <div className="home-tags" style={{marginTop:'8px'}}>
-                                    <span className="home-tag">Node.js</span>
-                                    <span className="home-tag">MongoDB</span>
-                                    <span className="home-tag">AWS</span>
-                                </div>
-                            </div>
-
-                            <div className="hcard hcard-3">
-                                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'8px'}}>
-                                    <span className="home-badge home-badge-gold">🏅 Transparent Employer</span>
-                                    <span style={{color:'var(--champagne)',letterSpacing:'1px',fontSize:'14px'}}>★★★★★</span>
-                                </div>
-                                <div className="hcard-name">Infosys BPM</div>
-                                <div style={{color:'var(--text3)',fontSize:'13px',marginTop:'8px'}}>Trust Score: 91/100 · 42 Hires</div>
+                                    </Link>
+                                ))}
                             </div>
                         </div>
-                    </div>
+                    )}
                 </div>
             </section>
 
@@ -111,12 +73,12 @@ export default function Home() {
                         <div className="how-item hover-lift" data-reveal>
                             <div className="how-number">01</div>
                             <h3>Candidates Build Real Rank</h3>
-                            <p>Answer forum questions, pass skill quizzes, complete verified interviews. Every action builds a transparent, multi-pillar rank score — not just years of experience.</p>
+                            <p>Answer forum questions, pass skill quizzes, share interview experiences. Each one adds to a rank score anyone can check.</p>
                         </div>
                         <div className="how-item hover-lift" data-reveal>
                             <div className="how-number">02</div>
                             <h3>Companies Find Verified Talent</h3>
-                            <p>Browse ranked candidates by technology tag. Request free first screening. Send direct outreach to top developers — without posting a job first.</p>
+                            <p>Browse ranked candidates by technology tag. Send direct outreach to top developers — without posting a job first.</p>
                         </div>
                         <div className="how-item hover-lift" data-reveal>
                             <div className="how-number">03</div>
@@ -128,121 +90,43 @@ export default function Home() {
             </section>
 
             {/* ── Leaderboard Preview ────────────────────────── */}
-            <section className="home-section" style={{paddingTop:0}}>
-                <div className="home-container">
-                    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'32px',flexWrap:'wrap',gap:'16px'}} data-reveal>
-                        <div>
-                            <span className="section-eyebrow" style={{marginBottom:'8px',display:'inline-flex',alignItems:'center',gap:'7px'}}><span className="dr-live-dot"></span> Live Rankings</span>
-                            <h2 style={{fontSize:'clamp(1.8rem, 3vw, 2.2rem)',fontWeight:700,letterSpacing:'-0.03em'}}>Top Ranked Developers</h2>
-                        </div>
-                        <Link href="/leaderboard" className="btn-hero btn-hero-outline hover-raise" style={{padding:'9px 20px',fontSize:'14px'}}>View Full Leaderboard →</Link>
-                    </div>
-
-                    <div className="lb-preview" data-reveal="fade" data-reveal-stagger="60">
-                        <div className="lb-header" data-reveal="fade">
-                            <div style={{display:'flex',gap:'8px'}}>
-                                <span className="home-badge home-badge-violet">React</span>
-                                <span className="home-badge home-badge-muted">Node.js</span>
-                                <span className="home-badge home-badge-muted">Laravel</span>
-                                <span className="home-badge home-badge-muted">System Design</span>
+            {top.length > 0 && (
+                <section className="home-section" style={{paddingTop:0}}>
+                    <div className="home-container">
+                        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'32px',flexWrap:'wrap',gap:'16px'}} data-reveal>
+                            <div>
+                                <span className="section-eyebrow" style={{marginBottom:'8px',display:'inline-flex',alignItems:'center',gap:'7px'}}><span className="dr-live-dot"></span> Live Rankings</span>
+                                <h2 style={{fontSize:'clamp(1.8rem, 3vw, 2.2rem)',fontWeight:700,letterSpacing:'-0.03em'}}>Top Ranked Developers</h2>
                             </div>
-                            <span style={{fontSize:'13px',color:'var(--text3)'}}>Updated hourly</span>
+                            <Link href="/leaderboard" className="btn-hero btn-hero-outline hover-raise" style={{padding:'9px 20px',fontSize:'14px'}}>View Full Leaderboard →</Link>
                         </div>
 
-                        <div className="lb-row" style={{background:'var(--surface)',borderBottom:'1px solid var(--border2)'}} data-reveal="fade">
-                            <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Rank</span>
-                            <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Candidate</span>
-                            {aiEnabled && <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Human Score</span>}
-                            <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Tags</span>
-                            <span style={{fontSize:'11px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>Score</span>
+                        <div className="lb-preview" data-reveal="fade" data-reveal-stagger="60">
+                            <div className="lb-row" style={{background:'var(--surface)',borderBottom:'1px solid var(--border2)'}} data-reveal="fade">
+                                {['Rank', 'Candidate', ...(aiEnabled ? ['Human Score'] : []), 'Score'].map(heading => (
+                                    <span key={heading} style={{fontSize:'12px',color:'var(--text3)',fontWeight:700,textTransform:'uppercase'}}>{heading}</span>
+                                ))}
+                            </div>
+                            {top.map((dev, i) => <LeaderboardRow key={dev.id} dev={dev} rank={i + 1} aiEnabled={aiEnabled} />)}
                         </div>
-
-                        <LeaderboardRow rank="#1" rankClass="gold" initials="AK" name="Arjun Kumar" city="Bengaluru" score="96%" tags={['React','TypeScript']} points="4,820" />
-                        <LeaderboardRow rank="#2" rankClass="silver" initials="PS" name="Priya Sharma" city="Mumbai" score="94%" tags={['Node.js','MongoDB']} points="4,610" />
-                        <LeaderboardRow rank="#3" rankClass="bronze" initials="RV" name="Rohan Verma" city="Hyderabad" score="91%" tags={['Laravel','MySQL']} points="4,390" />
-                        <LeaderboardRow rank="#4" rankClass="" initials="MN" name="Meera Nair" city="Pune" score="89%" tags={['System Design']} points="4,205" />
-                        <LeaderboardRow rank="#5" rankClass="" initials="SK" name="Siddharth Khan" city="Delhi" score="93%" tags={['AWS','Docker']} points="4,120" />
                     </div>
-                </div>
-            </section>
+                </section>
+            )}
 
             {/* ── Company Trust System ────────────────────────── */}
             <section className="home-section">
                 <div className="home-container">
-                    <div className="trust-section-grid">
-                        <div data-reveal="left">
-                            <span className="trust-eyebrow">Company Trust System</span>
-                            <h2 style={{fontSize:'clamp(1.8rem, 3vw, 2.2rem)',fontWeight:700,letterSpacing:'-0.03em',marginBottom:'16px'}}>Companies Earn Their Reputation Too</h2>
-                            <p style={{color:'var(--text2)',fontSize:'16px',lineHeight:'1.7',marginBottom:'28px'}}>Every company gets a transparent Trust Score based on how they treat candidates — ghosting rate, feedback quality, verified hires, and work environment reviews.</p>
-                            <div className="badge-showcase" data-reveal-stagger="70">
-                                <div className="badge-card hover-sheen hover-raise" data-reveal="scale">🏅 Transparent Employer</div>
-                                <div className="badge-card hover-sheen hover-raise" data-reveal="scale">⚡ Fast Responder</div>
-                                <div className="badge-card hover-sheen hover-raise" data-reveal="scale">✅ Trusted Hirer</div>
-                                <div className="badge-card hover-sheen hover-raise" data-reveal="scale">❤️ Candidate Friendly</div>
-                                <div className="badge-card hover-sheen hover-raise" data-reveal="scale">🌟 Top Rated Company</div>
-                            </div>
-                            <p style={{marginTop:'20px',fontSize:'13px',color:'var(--text3)'}}>Badges auto-awarded based on real platform data. Cannot be bought.</p>
+                    <div data-reveal>
+                        <span className="trust-eyebrow">Company Trust System</span>
+                        <h2 style={{fontSize:'clamp(1.8rem, 3vw, 2.2rem)',fontWeight:700,letterSpacing:'-0.03em',marginBottom:'16px'}}>Companies Earn Their Reputation Too</h2>
+                        <p style={{color:'var(--text2)',fontSize:'16px',lineHeight:'1.7',marginBottom:'28px'}}>Every company gets a transparent Trust Score based on how they treat candidates: whether they ghost people after interviews, and whether they answer applicants in time.</p>
+                        <div className="badge-showcase" data-reveal-stagger="70">
+                            <div className="badge-card hover-sheen hover-raise" data-reveal="scale">🏅 Transparent Employer</div>
+                            <div className="badge-card hover-sheen hover-raise" data-reveal="scale">⚡ Fast Responder</div>
+                            <div className="badge-card hover-sheen hover-raise" data-reveal="scale">✅ Trusted Hirer</div>
+                            <div className="badge-card hover-sheen hover-raise" data-reveal="scale">❤️ Candidate Friendly</div>
                         </div>
-                        <div className="trust-card hover-lift" data-reveal="right">
-                            <div className="trust-gauge-score"><CountUp end={87} /></div>
-                            <div className="trust-gauge-label">Trust Score / 100</div>
-                            <hr className="home-divider" />
-                            <div className="pillar-bars" style={{marginTop:'16px'}}>
-                                <div className="pillar-row"><span className="pillar-label">Hiring Process</span><div className="pillar-bar"><div className="pillar-fill bar-grow" data-reveal="none" style={{'--bar-w':'91%'}}></div></div><span className="pillar-score">91</span></div>
-                                <div className="pillar-row"><span className="pillar-label">Candidate Exp.</span><div className="pillar-bar"><div className="pillar-fill bar-grow" data-reveal="none" style={{'--bar-w':'85%'}}></div></div><span className="pillar-score">85</span></div>
-                                <div className="pillar-row"><span className="pillar-label">Engagement</span><div className="pillar-bar"><div className="pillar-fill bar-grow" data-reveal="none" style={{'--bar-w':'82%'}}></div></div><span className="pillar-score">82</span></div>
-                                <div className="pillar-row"><span className="pillar-label">Hiring Outcomes</span><div className="pillar-bar"><div className="pillar-fill bar-grow" data-reveal="none" style={{'--bar-w':'88%'}}></div></div><span className="pillar-score">88</span></div>
-                            </div>
-                            <div style={{display:'flex',gap:'8px',justifyContent:'center',marginTop:'24px'}}>
-                                <span className="home-badge home-badge-gold">🏅 Transparent Employer</span>
-                                <span className="home-badge home-badge-violet">✅ Trusted Hirer</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* ── Testimonials ────────────────────────────────── */}
-            <section className="home-section" style={{paddingTop:0}}>
-                <div className="home-container">
-                    <div className="section-header" data-reveal>
-                        <span className="section-eyebrow">What People Say</span>
-                        <h2>Built for Real People</h2>
-                    </div>
-                    <div className="testimonial-grid" data-reveal-stagger="100">
-                        <div className="testimonial hover-lift" data-reveal>
-                            <div className="testimonial-stars">★★★★★</div>
-                            <p className="testimonial-text">"I got 3 direct outreach messages from companies within a week of reaching #8 in React. No resume needed — my answers spoke for themselves."</p>
-                            <div className="testimonial-author">
-                                <div className="home-avatar">AK</div>
-                                <div>
-                                    <div className="testimonial-name">Arjun Kumar</div>
-                                    <div className="testimonial-role">Frontend Developer · #1 in React</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="testimonial hover-lift" data-reveal>
-                            <div className="testimonial-stars">★★★★★</div>
-                            <p className="testimonial-text">"The mandatory rejection feedback was a game-changer for us. It forced our team to be more thoughtful, and we actually improved our hiring process."</p>
-                            <div className="testimonial-author">
-                                <div className="home-avatar" style={{color:'var(--champagne)'}}>HR</div>
-                                <div>
-                                    <div className="testimonial-name">Harshit Rao</div>
-                                    <div className="testimonial-role">CTO · TechVentures India</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="testimonial hover-lift" data-reveal>
-                            <div className="testimonial-stars">★★★★☆</div>
-                            <p className="testimonial-text">"The interview board saved me hours of prep. I knew exactly what to expect in my Infosys interview — rounds, topics, difficulty. I was fully prepared."</p>
-                            <div className="testimonial-author">
-                                <div className="home-avatar" style={{color:'var(--emerald)'}}>PS</div>
-                                <div>
-                                    <div className="testimonial-name">Priya Sharma</div>
-                                    <div className="testimonial-role">Backend Developer · Mumbai</div>
-                                </div>
-                            </div>
-                        </div>
+                        <p style={{marginTop:'20px',fontSize:'13px',color:'var(--text3)'}}>Badges auto-awarded based on real platform data. Cannot be bought.</p>
                     </div>
                 </div>
             </section>
@@ -267,29 +151,24 @@ export default function Home() {
     );
 }
 
-function LeaderboardRow({ rank, rankClass, initials, name, city, score, tags, points }) {
-    const { aiEnabled } = usePage().props;
-
+function LeaderboardRow({ dev, rank, aiEnabled }) {
     return (
-        <div className="lb-row" data-reveal="fade">
-            <div className={`rank-badge ${rankClass}`}>{rank}</div>
+        <Link href={`/candidate/${dev.id}`} className="lb-row" data-reveal="fade">
+            <div className={`rank-badge ${MEDALS[rank - 1] ?? ''}`}>#{rank}</div>
             <div style={{display:'flex',alignItems:'center',gap:'10px'}}>
-                <div className="home-avatar">{initials}</div>
+                <div className="home-avatar">{initials(dev.name)}</div>
                 <div>
-                    <div style={{fontWeight:600,fontSize:'14px'}}>{name}</div>
-                    <div style={{fontSize:'11px',color:'var(--text3)'}}>{city}</div>
+                    <div style={{fontWeight:600,fontSize:'14px'}}>{dev.name}</div>
+                    {dev.location && <div style={{fontSize:'12px',color:'var(--text3)'}}>{dev.location}</div>}
                 </div>
             </div>
             {aiEnabled && (
                 <div className="human-score">
-                    <div className="hs-bar"><div className="hs-fill bar-grow" data-reveal="none" style={{'--bar-w':score}}></div></div>
-                    {score}
+                    <div className="hs-bar"><div className="hs-fill bar-grow" data-reveal="none" style={{'--bar-w':`${dev.human_score}%`}}></div></div>
+                    {Math.round(dev.human_score)}%
                 </div>
             )}
-            <div className="home-tags">
-                {tags.map(tag => <span key={tag} className="home-tag">{tag}</span>)}
-            </div>
-            <div className="lb-score">{points}</div>
-        </div>
+            <div className="lb-score">{dev.score.toLocaleString('en-IN')}</div>
+        </Link>
     );
 }

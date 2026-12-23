@@ -22,7 +22,7 @@ export default function Privacy({ entity, grievanceEmail, grievanceOfficer, grie
                     <h2>1. Data we collect</h2>
                     <ul>
                         <li><strong>Account data:</strong> name, email, phone (optional), password (stored hashed), role.</li>
-                        <li><strong>Candidate profile:</strong> headline, bio, location, links (GitHub/LinkedIn/website), résumé, experience level, skills and job preferences (including any salary expectation you enter).</li>
+                        <li><strong>Candidate profile:</strong> headline, bio, location, links (GitHub/LinkedIn/website), up to three résumés and three cover letters, experience level, skills and job preferences (including any salary expectation you enter).</li>
                         <li><strong>Company profile:</strong> company name, website, size, industry, description, logo.</li>
                         <li><strong>Activity data:</strong> forum posts, quiz attempts, job applications, interview reviews, outreach and the rank / human / trust scores derived from them.</li>
                         <li><strong>Connected accounts (optional):</strong> if you connect GitHub, we import only public data (public repo count, stars, followers, top language) as a verified rank signal.</li>
@@ -40,9 +40,11 @@ export default function Privacy({ entity, grievanceEmail, grievanceOfficer, grie
                     <h2>3. What is public, and what stays private</h2>
                     <p>
                         Your name, headline, rank, skills and public forum activity appear on your public profile
-                        and the leaderboard. Your <strong>contact details (email, résumé, GitHub, LinkedIn) stay
+                        and the leaderboard. Your <strong>contact details (email, GitHub, LinkedIn) stay
                         private</strong> and are shown only to you, to administrators, or to a company whose
-                        interest you have accepted (or whose job you applied to). If you enable
+                        interest you have accepted (or whose job you applied to, for the details you ticked). Your saved résumés and
+                        cover letters are private too: an employer receives only the ones you send with an
+                        application. If you enable
                         <strong> anonymous mode</strong>, your name, photo and location are masked in discovery
                         until you accept a company's interest — your rank and skills remain visible so you are
                         evaluated on merit.

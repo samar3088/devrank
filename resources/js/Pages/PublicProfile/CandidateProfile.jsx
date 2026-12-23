@@ -139,8 +139,6 @@ export default function CandidateProfile() {
                         <div className="profile-tabs" data-reveal="fade">
                             <button className={`profile-tab ${activeTab === 'ranking'   ? 'active' : ''}`} onClick={() => setActiveTab('ranking')}>📊 Ranking</button>
                             <button className={`profile-tab ${activeTab === 'answers'   ? 'active' : ''}`} onClick={() => setActiveTab('answers')}>💬 Forum Answers</button>
-                            <button className={`profile-tab ${activeTab === 'certs'     ? 'active' : ''}`} onClick={() => setActiveTab('certs')}>🏅 Certifications</button>
-                            <button className={`profile-tab ${activeTab === 'interviews'? 'active' : ''}`} onClick={() => setActiveTab('interviews')}>🎯 Interviews</button>
                         </div>
 
                         {/* ── Ranking Tab — REAL DATA ───────────────── */}
@@ -240,34 +238,6 @@ export default function CandidateProfile() {
                                 )}
                             </div>
                         )}
-
-                        {/* ── Certifications Tab ────────────────────── */}
-                        {activeTab === 'certs' && (
-                            <div className="dash-card">
-                                <h4 style={{ marginBottom: '16px' }}>Verified Certifications</h4>
-                                <CertItem icon="☁️" name="AWS Solutions Architect — Associate" issuer="Amazon Web Services · Verified by Admin · Aug 2024" status="verified" />
-                                <CertItem icon="⚛️" name="Meta React Developer Certificate"    issuer="Coursera · Verified by Admin · Mar 2024"           status="verified" />
-                                <CertItem icon="📘" name="TypeScript Deep Dive"                issuer="Udemy · Self-reported · Pending verification"        status="pending" />
-                            </div>
-                        )}
-
-                        {/* ── Interviews Tab ────────────────────────── */}
-                        {activeTab === 'interviews' && (
-                            <div>
-                                <div style={{ background: 'var(--violet-soft)', border: '1px solid var(--violet-border)', borderRadius: 'var(--r)', padding: '12px 16px', fontSize: '13px', color: 'var(--violet-bright)', marginBottom: '16px', display: 'flex', gap: '8px' }}>
-                                    <span>🔒</span>
-                                    <span>Detailed interview performance is private. Companies see summary stats only after outreach is accepted.</span>
-                                </div>
-                                <div className="dash-card">
-                                    <h4 style={{ marginBottom: '14px' }}>Interview Summary</h4>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
-                                        <div className="stat-card"><div className="stat-label">Screenings Done</div><div className="stat-value" style={{ fontSize: '1.5rem' }}>—</div></div>
-                                        <div className="stat-card"><div className="stat-label">Interviews Completed</div><div className="stat-value" style={{ fontSize: '1.5rem' }}>—</div></div>
-                                        <div className="stat-card"><div className="stat-label">Offers Received</div><div className="stat-value" style={{ fontSize: '1.5rem' }}>—</div></div>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
                     </div>
 
                     {/* ── Right Sidebar ─────────────────────────────── */}
@@ -322,10 +292,7 @@ export default function CandidateProfile() {
                                     {user.email && (
                                         <a href={`mailto:${user.email}`} className="profile-btn-outline" style={{ justifyContent: 'flex-start' }}>📧 {user.email}</a>
                                     )}
-                                    {user.resume_url && (
-                                        <a href={user.resume_url} target="_blank" rel="noreferrer" className="profile-btn-outline" style={{ justifyContent: 'flex-start' }}>📄 Download Résumé</a>
-                                    )}
-                                    {!user.github_url && !user.linkedin_url && !user.email && !user.resume_url && (
+                                    {!user.github_url && !user.linkedin_url && !user.email && (
                                         <div style={{ fontSize: 13, color: 'var(--text3)' }}>No contact details provided.</div>
                                     )}
                                 </div>
@@ -337,11 +304,11 @@ export default function CandidateProfile() {
                                     <p style={{ fontSize: 13, color: 'var(--text3)', marginTop: 8, lineHeight: 1.6 }}>
                                         {isCompanyViewer
                                             ? (interestStatus === 'pending'
-                                                ? `Email, résumé, GitHub and LinkedIn unlock once ${firstName} accepts your interest request (currently pending).`
+                                                ? `Email, GitHub and LinkedIn unlock once ${firstName} accepts your interest request (currently pending).`
                                                 : interestStatus === 'declined'
                                                     ? `${firstName} declined your interest, so their contact details stay private.`
-                                                    : `Send an interest request — email, résumé and links unlock once ${firstName} accepts.`)
-                                            : `Email, résumé and links are shared only with companies after ${firstName} accepts their interest request.`}
+                                                    : `Send an interest request — email and links unlock once ${firstName} accepts.`)
+                                            : `Email and links are shared only with companies after ${firstName} accepts their interest request.`}
                                     </p>
                                 </div>
                             )}
@@ -433,21 +400,5 @@ function SendInterestButton({ candidateId, existingStatus }) {
                 </div>
             )}
         </>
-    );
-}
-
-/* ── Cert Item ─────────────────────────────────────────────── */
-function CertItem({ icon, name, issuer, status }) {
-    return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '24px' }}>{icon}</div>
-            <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 600 }}>{name}</div>
-                <div style={{ fontSize: '12px', color: 'var(--text3)' }}>{issuer}</div>
-            </div>
-            <span className={`badge ${status === 'verified' ? 'badge-green' : 'badge-amber'}`}>
-                {status === 'verified' ? 'Verified' : 'Pending'}
-            </span>
-        </div>
     );
 }

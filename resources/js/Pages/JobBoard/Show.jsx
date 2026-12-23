@@ -1,6 +1,7 @@
 import { Head, Link, usePage, useForm } from '@inertiajs/react';
-import { useState } from 'react';
-import { toast, copyToClipboard } from '@/lib/dialog';
+import { useRef, useState } from 'react';
+import { toast, confirmDialog, copyToClipboard } from '@/lib/dialog';
+import { formatSalary } from '@/lib/salary';
 import MainLayout from '@/Layouts/MainLayout';
 import LoadingButton from '@/Components/LoadingButton';
 import SaveJobButton from '@/Components/SaveJobButton';
@@ -8,22 +9,11 @@ import CountUp from '@/Components/CountUp';
 import { FullFooter } from '@/Components/Footer';
 
 export default function JobShow() {
-    const { job, auth, hasApplied, canApply, isSaved, flash, shareable } = usePage().props;
+    const { job, auth, hasApplied, canApply, isSaved, flash, shareable, documents } = usePage().props;
 
     function getInitials(name) {
         if (!name) return '?';
         return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-    }
-
-    function formatSalary(min, max, currency) {
-        if (!min && !max) return null;
-        if (currency === 'INR') {
-            if (min && max) return `₹${(min / 100000).toFixed(0)}–${(max / 100000).toFixed(0)} LPA`;
-            if (min) return `₹${(min / 100000).toFixed(0)}L+`;
-            return `Up to ₹${(max / 100000).toFixed(0)}L`;
-        }
-        if (min && max) return `${currency} ${min.toLocaleString()} – ${max.toLocaleString()}`;
-        return null;
     }
 
     function daysLeft(date) {
@@ -42,7 +32,7 @@ export default function JobShow() {
         });
     }
 
-    const salary = formatSalary(job.salary_min, job.salary_max, job.salary_currency);
+    const salary = formatSalary(job);
     const trustScore = job.company?.trust_score || 0;
     const stars = '★'.repeat(Math.round(trustScore / 20));
 
@@ -95,12 +85,7 @@ export default function JobShow() {
                                         <span>👥 <CountUp end={job.applications_count} /> applicants</span>
                                     </div>
                                 </div>
-                                {salary && (
-                                    <div style={{ textAlign: 'right' }}>
-                                        <div className="job-hero-salary">{salary}</div>
-                                        <div className="job-hero-salary-sub">Annual CTC</div>
-                                    </div>
-                                )}
+                                {salary && <div className="job-hero-salary" style={{ textAlign: 'right' }}>{salary}</div>}
                             </div>
                             {job.tags?.length > 0 && (
                                 <div className="tags" style={{ marginTop: '16px' }}>
@@ -118,44 +103,18 @@ export default function JobShow() {
                         {job.benefits && (
                             <div className="section-block"><h4>What We Offer</h4>{renderLines(job.benefits)}</div>
                         )}
-
-                        {/* Interview Process */}
-                        <div className="section-block">
-                            <h4>Interview Process</h4>
-                            <div style={{ background: 'var(--violet-soft)', border: '1px solid var(--violet-border)', borderRadius: 'var(--r)', padding: '12px 16px', fontSize: '13px', color: 'var(--violet-bright)', marginBottom: '16px' }}>
-                                💡 This company uses DevRank's free first screening service.
-                            </div>
-                            <div className="process-steps">
-                                {[
-                                    ['DevRank Screening (Optional Free)', '20–30 min · Technical + communication check'],
-                                    ['Technical Interview', '60 min · Deep-dive + live coding'],
-                                    ['System Design', '45 min · Architecture discussion'],
-                                    ['Culture Fit / HR', '30 min · Team + values alignment'],
-                                ].map(([title, desc], i) => (
-                                    <div key={i} className="process-step">
-                                        <div className="process-step-num">{i + 1}</div>
-                                        <div><div className="process-step-title">{title}</div><div className="process-step-desc">{desc}</div></div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
                     </div>
 
                     {/* Apply Sidebar */}
                     <div className="apply-box" data-reveal="right">
-                        {salary && (
-                            <>
-                                <div className="apply-salary">{salary}</div>
-                                <div className="apply-salary-sub">Annual CTC · Negotiable</div>
-                            </>
-                        )}
+                        {salary && <div className="apply-salary" style={{ marginBottom: 16 }}>{salary}</div>}
 
                         {hasApplied ? (
                             <div style={{ background: 'var(--emerald-soft)', border: '1px solid var(--emerald-border)', color: 'var(--emerald)', padding: '12px', borderRadius: 'var(--r)', textAlign: 'center', fontWeight: 600, marginBottom: '10px' }}>
                                 ✅ You've already applied
                             </div>
                         ) : auth?.user && !auth.user.roles?.includes('company') ? (
-                            <ApplyForm jobId={job.id} canApply={canApply} shareable={shareable} />
+                            <ApplyForm jobId={job.id} canApply={canApply} shareable={shareable} documents={documents} />
                         ) : auth?.user?.roles?.includes('company') ? (
                             <div style={{ textAlign: 'center', padding: '12px', color: 'var(--text3)', fontSize: '13px' }}>
                                 Companies cannot apply to jobs.
@@ -209,16 +168,18 @@ const SHARE_FIELDS = [
     { key: 'linkedin', label: 'LinkedIn' },
 ];
 
-function ApplyForm({ jobId, canApply, shareable }) {
+function ApplyForm({ jobId, canApply, shareable, documents }) {
     // Only offer the contact fields the candidate actually has on their profile.
     const shareOptions = SHARE_FIELDS.filter(f => shareable?.[f.key]);
     const [resumeName, setResumeName] = useState('');
+    const fileInput = useRef(null);
 
     const form = useForm({
         cover_letter: '',
         resume: null,
-        // Default to sharing everything available — the candidate can uncheck.
-        shared_fields: shareOptions.map(o => o.key),
+        resume_id: '',
+        // Consent is given, never assumed: every box starts empty.
+        shared_fields: [],
     });
 
     function handleSubmit(e) {
@@ -226,8 +187,24 @@ function ApplyForm({ jobId, canApply, shareable }) {
         form.post(`/jobs/${jobId}/apply`, {
             preserveScroll: true,
             forceFormData: true, // needed for the résumé file upload
-            onSuccess: () => { form.reset(); setResumeName(''); },
+            onSuccess: () => { form.reset(); clearFile(); },
         });
+    }
+
+    function clearFile() {
+        form.setData('resume', null);
+        setResumeName('');
+        // Otherwise picking the same file again changes nothing and it is left out.
+        if (fileInput.current) fileInput.current.value = '';
+    }
+
+    async function useLetter(e) {
+        const letter = documents.letters.find(l => l.id === Number(e.target.value));
+        if (!letter) return;
+        const current = form.data.cover_letter.trim();
+        const typed = current && !documents.letters.some(l => l.body.trim() === current);
+        if (typed && !(await confirmDialog('Replace what you have written with this letter?', { title: 'Use saved letter', confirmText: 'Replace' }))) return;
+        form.setData('cover_letter', letter.body);
     }
 
     function toggleShare(key) {
@@ -245,7 +222,15 @@ function ApplyForm({ jobId, canApply, shareable }) {
 
     return (
         <form onSubmit={handleSubmit} style={{ marginBottom: '10px' }}>
+            {documents?.letters.length > 0 && (
+                <select className="form-input" aria-label="Start from a saved cover letter" value="" onChange={useLetter} style={{ marginBottom: 8 }}>
+                    <option value="">Start from a saved cover letter…</option>
+                    {documents.letters.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+            )}
             <textarea
+                maxLength={2000}
+                aria-label="Cover letter"
                 style={{
                     width: '100%', minHeight: '80px', resize: 'vertical',
                     background: 'var(--bg2)', border: '1px solid var(--border2)',
@@ -264,9 +249,21 @@ function ApplyForm({ jobId, canApply, shareable }) {
 
             {/* Résumé upload */}
             <div className="apply-field-group">
-                <label className="apply-field-label">Résumé {shareable?.has_resume && <span className="apply-field-hint">(optional — your profile résumé is used otherwise)</span>}</label>
+                <div className="apply-field-label">Résumé</div>
+                {documents?.resumes.length > 0 ? (
+                    <select className="form-input" aria-label="Choose a saved résumé" value={form.data.resume ? '' : form.data.resume_id} disabled={!!form.data.resume}
+                        onChange={e => form.setData('resume_id', e.target.value)} style={{ marginBottom: 8 }}>
+                        <option value="">{form.data.resume ? 'Using the uploaded file' : 'No résumé'}</option>
+                        {documents.resumes.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                    </select>
+                ) : (
+                    <div className="apply-field-hint" style={{ marginBottom: 8 }}>
+                        <Link href="/candidate/profile" className="link-underline">Save up to 3 résumés</Link> in your profile to pick one here.
+                    </div>
+                )}
                 <label className="apply-upload">
                     <input
+                        ref={fileInput}
                         type="file"
                         accept=".pdf,.doc,.docx"
                         style={{ display: 'none' }}
@@ -275,8 +272,11 @@ function ApplyForm({ jobId, canApply, shareable }) {
                     <span className="apply-upload-btn">📎 {resumeName ? 'Change file' : 'Upload résumé'}</span>
                     <span className="apply-upload-name">{resumeName || 'PDF, DOC, DOCX · max 5 MB'}</span>
                 </label>
-                {form.errors.resume && (
-                    <div style={{ color: 'var(--coral)', fontSize: '12px', marginTop: '6px' }}>{form.errors.resume}</div>
+                {form.data.resume && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={clearFile} style={{ marginTop: 6 }}>Remove file</button>
+                )}
+                {(form.errors.resume || form.errors.resume_id) && (
+                    <div style={{ color: 'var(--coral)', fontSize: '12px', marginTop: '6px' }}>{form.errors.resume || form.errors.resume_id}</div>
                 )}
             </div>
 

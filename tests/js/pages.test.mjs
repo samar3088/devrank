@@ -1,0 +1,235 @@
+// Renders real pages to HTML with made-up props and checks what a visitor reads.
+// Run: npm run test:pages
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const JS = fileURLToPath(new URL('../../resources/js/', import.meta.url));
+
+const STUBS = {
+    '@inertiajs/react': `
+        import { createElement as h } from 'react';
+        export const Head = () => null;
+        export const Link = ({ children, preserveScroll, method, as, ...p }) => h('a', p, children);
+        export const usePage = () => ({ props: globalThis.pageProps, url: '/' });
+        export const useForm = data => ({ data: { ...data, ...globalThis.formData }, errors: {}, processing: false, setData() {}, post() {}, put() {}, reset() {} });
+        export const router = {};`,
+    '@/Layouts/MainLayout': `export default ({ children }) => children;`,
+    '@/Layouts/CompanyLayout': `export default ({ children }) => children;`,
+};
+// Just enough of React to run one component's effects by hand.
+const FAKE_REACT = `
+    const cells = [], effects = []; let at = 0;
+    const next = init => { const i = at++; if (!(i in cells)) cells[i] = init(); return i; };
+    export const useRef = v => cells[next(() => ({ current: v }))];
+    export const useState = v => { const i = next(() => v); return [cells[i], n => { cells[i] = n; }]; };
+    export const useEffect = (fn, deps) => {
+        const i = next(() => null);
+        if (!cells[i] || deps.some((d, n) => d !== cells[i][n])) { cells[i] = deps; effects.push(fn); }
+    };
+    export const jsx = (type, props) => { if (props.ref) props.ref.current = {}; return [props.children].flat().join(''); };
+    export const jsxs = jsx;
+    export const render = (Component, props) => {
+        at = 0; Component(props); effects.splice(0).forEach(f => f()); at = 0; return Component(props);
+    };`;
+
+async function load(file, stubs = STUBS) {
+    const { outputFiles } = await build({
+        entryPoints: [JS + file], bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', loader: { '.css': 'empty' }, logLevel: 'silent',
+        external: stubs === STUBS ? ['react', 'react-dom', 'react/jsx-runtime'] : [],
+        plugins: [{ name: 'stubs', setup(b) {
+            b.onResolve({ filter: /.*/ }, a => a.path in stubs ? { path: a.path, namespace: 'stub' } : undefined);
+            b.onLoad({ filter: /.*/, namespace: 'stub' }, a => ({ contents: stubs[a.path], resolveDir: JS }));
+            b.onResolve({ filter: /^@\// }, a => b.resolve('./' + a.path.slice(2), { resolveDir: JS, kind: a.kind }));
+        } }],
+    });
+    // Written next to this file so that "react" resolves to the project's own copy.
+    const out = new URL(`./.bundle-${process.pid}-${Math.random().toString(36).slice(2)}.mjs`, import.meta.url);
+    writeFileSync(out, outputFiles[0].text);
+    try { return await import(out); } finally { rmSync(out); }
+}
+
+async function html(file, props) {
+    globalThis.pageProps = { auth: { user: null }, flash: {}, filters: {}, ...props };
+    return renderToStaticMarkup(createElement((await load(file)).default, globalThis.pageProps));
+}
+
+const JOB = {
+    id: 1, title: 'QA Test job', slug: 'qa', job_type: 'contract', work_mode: 'remote', status: 'active', tags: [],
+    salary_min: 500, salary_max: 800, salary_currency: 'INR', salary_period: 'hourly', applications_count: 0,
+    company: { company_name: 'QA Test Ltd', trust_score: 90 }, expires_at: '2099-01-01', published_at: '2026-01-01',
+};
+const CANDIDATE = { user: { id: 1, roles: ['candidate'] } };
+
+test('K: a job page shows only what the company entered, with the right pay period', async () => {
+    const page = await html('Pages/JobBoard/Show.jsx', { job: JOB });
+    assert.doesNotMatch(page, /Interview Process|screening|System Design|Negotiable|Annual CTC|LPA/i);
+    assert.match(page, /₹500–800 per hour/);
+});
+
+test('K: yearly pay in rupees still reads as lakhs', async () => {
+    const { formatSalary } = await load('lib/salary.js');
+    const pay = (min, max, period = 'yearly', currency = 'INR') =>
+        formatSalary({ salary_min: min, salary_max: max, salary_period: period, salary_currency: currency });
+    assert.equal(pay(1200000, 1850000), '₹12–18.5 LPA');
+    assert.equal(pay(1200000, null), 'From ₹12 LPA');
+    assert.equal(pay(null, 1800000), 'Up to ₹18 LPA');
+    assert.equal(pay(40000, 60000, 'monthly'), '₹40,000–60,000 per month');
+    assert.equal(pay(90000, 120000, 'yearly', 'USD'), '$90,000–120,000 per year');
+    assert.equal(pay(null, null), null);
+    assert.equal(pay(1000, null, 'yearly', 'US'), 'From US 1,000 per year'); // a bad code must not blank the page
+});
+
+test('L: nothing is shared with an employer until the candidate ticks it', async () => {
+    const page = await html('Pages/JobBoard/Show.jsx', {
+        job: JOB, auth: CANDIDATE, canApply: true, shareable: { email: true, phone: true }, documents: { resumes: [], letters: [] },
+    });
+    assert.equal(page.match(/type="checkbox"/g).length, 2);
+    assert.doesNotMatch(page, /type="checkbox"[^>]*checked/);
+});
+
+test('A file chosen by mistake can be removed when applying', async () => {
+    const props = { job: JOB, auth: CANDIDATE, canApply: true, shareable: {}, documents: { resumes: [{ id: 7, name: 'Laravel résumé' }], letters: [] } };
+    assert.doesNotMatch(await html('Pages/JobBoard/Show.jsx', props), /Remove file/);
+    globalThis.formData = { resume: { name: 'wrong.pdf' } };
+    try { assert.match(await html('Pages/JobBoard/Show.jsx', props), /Remove file/); } finally { delete globalThis.formData; }
+});
+
+test('Accepting interest does not promise a résumé', async () => {
+    const page = await html('Pages/Interests/CandidateIndex.jsx', { requests: { data: [], links: [], total: 0 }, pending: 0 });
+    assert.match(page, /hidden until you accept/);
+    assert.doesNotMatch(page, /\(resume|phone/i);
+});
+
+test('Saved résumés and cover letters are offered when applying', async () => {
+    const page = await html('Pages/JobBoard/Show.jsx', {
+        job: JOB, auth: CANDIDATE, canApply: true, shareable: {},
+        documents: { resumes: [{ id: 7, name: 'Laravel résumé' }], letters: [{ id: 9, name: 'Startup letter', body: 'Hello' }] },
+    });
+    assert.match(page, /<option value="7">Laravel résumé/);
+    assert.match(page, /<option value="9">Startup letter/);
+});
+
+test('J: a job paid per hour can be edited as such', async () => {
+    const page = await html('Pages/Company/Jobs/Edit.jsx', { job: JOB, tags: [] });
+    assert.match(page, /<option value="hourly" selected="">Per Hour/);
+});
+
+test('N: a number follows its value after the first animation', async () => {
+    const { run: show } = await load('../../tests/js/countup-harness.js', {
+        react: FAKE_REACT, 'react/jsx-runtime': `export { jsx, jsxs } from 'react';`,
+    });
+    let seen, frames = [];
+    globalThis.IntersectionObserver = class { constructor(cb) { seen = cb; } observe() {} disconnect() {} };
+    globalThis.requestAnimationFrame = f => frames.push(f);
+    try {
+        show(5);
+        seen([{ isIntersecting: true }]);
+        const play = ms => frames.splice(0).forEach(f => f(performance.now() + ms));
+        play(100);                       // part of the way to 5
+        show(6);                        // the value changes while it is still counting
+        play(5000);
+        assert.equal(show(6), '6');
+        assert.equal(show(7), '7');     // and again after it has finished
+    } finally {
+        delete globalThis.IntersectionObserver;
+        delete globalThis.requestAnimationFrame;
+    }
+});
+
+test('E: the home page ranking and figures are the ones the server sent', async () => {
+    const page = await html('Pages/Home.jsx', {
+        stats: { developers: 12, hiring: 3 },
+        top: [{ id: 5, name: 'QA Test Dev', location: 'Pune', score: 1234, human_score: 0 }],
+    });
+    assert.match(page, /QA Test Dev/);
+    assert.match(page, /1,234/);
+    assert.doesNotMatch(page, /Infosys BPM|Meera Nair|4,820|#1 Globally|Updated hourly/);
+    assert.doesNotMatch(readFileSync(JS + 'Pages/Home.jsx', 'utf8'), /24800|1340|end=\{98\}/);
+
+    const empty = await html('Pages/Home.jsx', { stats: { developers: 0, hiring: 0 }, top: [] });
+    assert.doesNotMatch(empty, /Top Ranked Developers/);
+});
+
+test('O: a public profile shows no certificates or interview figures the site does not have', async () => {
+    const page = await html('Pages/PublicProfile/CandidateProfile.jsx', {
+        user: { id: 1, name: 'QA Test Dev', total_rank_score: 10 }, tag_rankings: [], recent_answers: [], rank_position: 1,
+    });
+    assert.match(page, /QA Test Dev/);
+    assert.match(page, /Forum Answers/);
+    assert.doesNotMatch(page, /Certifications|Interviews/);
+    assert.doesNotMatch(readFileSync(JS + 'Pages/PublicProfile/CandidateProfile.jsx', 'utf8'), /Verified by Admin|AWS|Screenings Done/);
+});
+
+test('P: the home page has no invented quotes or score, and names only badges a company can get', async () => {
+    const page = await html('Pages/Home.jsx', { stats: { developers: 1, hiring: 1 }, top: [] });
+    assert.doesNotMatch(page, /What People Say|Harshit Rao|Arjun Kumar|Priya Sharma|Trust Score \/ 100/);
+    const badges = [...page.matchAll(/class="badge-card[^>]*>([^<]+)/g)].map(m => m[1]);
+    const awarded = readFileSync(JS + 'Pages/PublicProfile/CompanyProfile.jsx', 'utf8');
+    assert.ok(badges.length > 0);
+    assert.deepEqual(badges.filter(b => !awarded.includes(b)), []);
+});
+
+test('Q: an applicant without a shared location shows none', async () => {
+    const page = await html('Pages/Company/Jobs/Applicants.jsx', {
+        job: JOB, statuses: ['applied'], applicants: { total: 1, data: [{ id: 1, status: 'applied', applied_at: '1 day ago', shared_contact: null,
+            candidate: { id: 5, name: 'QA Test Dev', initials: 'QD', rank_score: 10, human_score: 0 } }], links: [] },
+    });
+    assert.match(page, /QA Test Dev/);
+    assert.doesNotMatch(page, /Location/);
+});
+
+test('S: content that appears later, such as a tab, is revealed too', async () => {
+    const { initReveal } = await load('lib/reveal.js');
+    const watched = [], shown = [];
+    let changed;
+    globalThis.document = {
+        body: {}, documentElement: { classList: { add() {} } },
+        querySelectorAll: q => q.includes(':not(.is-revealed)') ? shown : [],
+    };
+    globalThis.requestAnimationFrame = f => f();
+    globalThis.IntersectionObserver = class { observe(el) { watched.push(el); } };
+    globalThis.MutationObserver = class { constructor(cb) { changed = cb; } observe() {} };
+    const timer = globalThis.setTimeout;
+    globalThis.setTimeout = () => 0; // the 1.5 s safety net is not what is tested
+    try {
+        initReveal();
+        const panel = { nodeType: 1, matches: () => true, querySelector: () => null, classList: { add() {} } };
+        shown.push(panel);
+        changed?.([{ addedNodes: [{ nodeType: 3 }, panel] }]);
+        assert.ok(watched.includes(panel));
+    } finally {
+        globalThis.setTimeout = timer;
+        for (const g of ['document', 'requestAnimationFrame', 'IntersectionObserver', 'MutationObserver']) delete globalThis[g];
+    }
+});
+
+test('T: a company profile has no made-up counts, empty tabs or buttons that do nothing', async () => {
+    const page = await html('Pages/PublicProfile/CompanyProfile.jsx', { company: { id: 1, company_name: 'QA Test Ltd', trust_score: 90 }, active_jobs: [] });
+    const tabs = [...page.matchAll(/class="profile-tab [^>]*>([^<]+)/g)].map(m => m[1]);
+    assert.equal(tabs.length, 3);
+    assert.doesNotMatch(page, /\(28\)|\(42\)|Follow/);
+    const source = readFileSync(JS + 'Pages/PublicProfile/CompanyProfile.jsx', 'utf8');
+    assert.deepEqual(source.match(/<button[\s\S]*?<\/button>/g).filter(b => !b.includes('onClick')), []);
+    assert.doesNotMatch(readFileSync(JS + 'Pages/Home.jsx', 'utf8'), /feedback quality|work environment reviews/);
+});
+
+test('F: saved searches can be read, opened and removed', async () => {
+    const page = await html('Pages/Candidate/SavedSearches.jsx', { searches: [
+        { id: 1, name: 'Remote PHP', summary: 'php, remote', url: '/jobs?search=php', alerts: true },
+        { id: 2, name: 'Everything', summary: 'All jobs', url: '/jobs', alerts: true },
+    ] });
+    assert.match(page, /href="\/jobs\?search=php"/);
+    assert.match(page, /Remove Remote PHP/);
+    assert.match(page, /All jobs/);
+});
+
+test('G and K: no page promises what the site does not do', () => {
+    const files = readdirSync(JS, { recursive: true }).filter(f => f.endsWith('.jsx'));
+    const claims = /none self-reported|no ghosting guaranteed|verifies human authorship|free (first )?screening|complete verified interviews|platform demand signals|5-Pillar Verified/i;
+    assert.deepEqual(files.filter(f => claims.test(readFileSync(JS + f, 'utf8'))), []);
+});

@@ -79,7 +79,7 @@ export default function QuizShow() {
                     {/* Stats */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1, background: 'var(--border)', borderRadius: 'var(--r)', overflow: 'hidden', marginBottom: 28 }}>
                         {[
-                            { icon: '📝', label: 'Questions',  value: <CountUp end={quiz.questions.length} /> },
+                            { icon: '📝', label: 'Questions',  value: <CountUp end={quiz.questions_count} /> },
                             { icon: '⏱',  label: 'Time Limit', value: <CountUp end={quiz.time_limit_minutes} suffix=" min" /> },
                             { icon: '🏆', label: 'Total Marks', value: <CountUp end={quiz.total_marks} /> },
                             { icon: '✅', label: 'Pass Score',  value: <CountUp end={quiz.passing_score} suffix="%" /> },

@@ -72,7 +72,7 @@ export default function CompanyLayout({ children, fullWidthHeader }) {
                             <div className="company-plan-label">Current Plan</div>
                             <div className="company-plan-name">Freemium</div>
                             <div className="company-plan-usage">
-                                {postsUsed}/{monthlyJobPosts} job posts · 1 free screening/job
+                                {postsUsed}/{monthlyJobPosts} job posts
                             </div>
                             <div className="company-plan-bar">
                                 <div

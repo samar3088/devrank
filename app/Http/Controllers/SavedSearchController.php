@@ -3,10 +3,35 @@
 namespace App\Http\Controllers;
 
 use App\Models\SavedSearch;
+use App\Models\Tag;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Inertia\Inertia;
 
 class SavedSearchController extends Controller
 {
+    public function index(Request $request)
+    {
+        $searches = $request->user()->savedSearches()->latest('id')->get();
+        $tags     = Tag::whereIn('id', $searches->pluck('filters.tag_id')->filter())->pluck('name', 'id');
+
+        return Inertia::render('Candidate/SavedSearches', [
+            'searches' => $searches->map(function (SavedSearch $search) use ($tags) {
+                $filters = $search->filters ?? [];
+                $tagId   = Arr::pull($filters, 'tag_id');
+                $query   = Arr::query($filters + array_filter(['tag' => $tagId]));
+
+                return [
+                    'id'      => $search->id,
+                    'name'    => $search->name,
+                    'summary' => implode(', ', [...Arr::flatten($filters), ...($tagId ? [$tags[$tagId] ?? 'Removed skill'] : [])]) ?: 'All jobs',
+                    'url'     => '/jobs'.($query ? "?$query" : ''),
+                    'alerts'  => $search->alerts,
+                ];
+            }),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([

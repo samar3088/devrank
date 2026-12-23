@@ -3,6 +3,7 @@ import { useState } from 'react';
 import CompanyLayout from '@/Layouts/CompanyLayout';
 import CountUp from '@/Components/CountUp';
 import { confirmDialog } from '@/lib/dialog';
+import { formatSalary } from '@/lib/salary';
 
 export default function JobsIndex() {
     const { jobs, monthlyPostsRemaining, flash, filters } = usePage().props;
@@ -16,17 +17,6 @@ export default function JobsIndex() {
 
     function getStatusClass(status) {
         return `status-badge status-${status}`;
-    }
-
-    function formatSalary(min, max, currency) {
-        if (!min && !max) return null;
-        const fmt = (n) => {
-            if (currency === 'INR') return `₹${(n / 100000).toFixed(1)}L`;
-            return `${currency} ${n.toLocaleString()}`;
-        };
-        if (min && max) return `${fmt(min)} – ${fmt(max)}`;
-        if (min) return `${fmt(min)}+`;
-        return `Up to ${fmt(max)}`;
     }
 
     function formatDate(date) {
@@ -163,9 +153,9 @@ export default function JobsIndex() {
                                 </div>
                             </div>
                             <div className="job-card-actions">
-                                {formatSalary(job.salary_min, job.salary_max, job.salary_currency) && (
+                                {formatSalary(job) && (
                                     <div className="job-salary">
-                                        {formatSalary(job.salary_min, job.salary_max, job.salary_currency)}
+                                        {formatSalary(job)}
                                     </div>
                                 )}
                                 <span className={getStatusClass(job.status)}>{job.status}</span>

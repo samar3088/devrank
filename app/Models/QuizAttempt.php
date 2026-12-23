@@ -14,7 +14,7 @@ class QuizAttempt extends Model
  
     protected $fillable = [
         'user_id', 'quiz_id', 'attempt_number', 'status',
-        'score', 'percentage', 'passed', 'time_taken_seconds',
+        'score', 'total_marks', 'percentage', 'passed', 'time_taken_seconds',
         'ai_flagged', 'rank_points_awarded', 'previous_best_score',
         'started_at', 'completed_at',
     ];
@@ -26,6 +26,7 @@ class QuizAttempt extends Model
             'ai_flagged'          => 'boolean',
             'percentage'          => 'float',
             'score'               => 'integer',
+            'total_marks'         => 'integer',
             'rank_points_awarded' => 'integer',
             'previous_best_score' => 'integer',
             'attempt_number'      => 'integer',

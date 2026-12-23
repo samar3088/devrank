@@ -122,7 +122,7 @@ export default function EditJob() {
 
                             <div className="form-group">
                                 <label className="form-label">
-                                    Requirements <span style={{ color: 'var(--coral)' }}>*</span>
+                                    Requirements
                                 </label>
                                 <textarea
                                     className={`form-input${form.errors.requirements ? ' is-error' : ''}`}
@@ -235,6 +235,7 @@ export default function EditJob() {
                                         value={form.data.salary_min}
                                         onChange={e => form.setData('salary_min', e.target.value)}
                                     />
+                                    {form.errors.salary_min && <span className="form-error">{form.errors.salary_min}</span>}
                                 </div>
                                 <div className="form-group">
                                     <label className="form-label">Maximum</label>
@@ -245,6 +246,7 @@ export default function EditJob() {
                                         value={form.data.salary_max}
                                         onChange={e => form.setData('salary_max', e.target.value)}
                                     />
+                                    {form.errors.salary_max && <span className="form-error">{form.errors.salary_max}</span>}
                                 </div>
                             </div>
 
@@ -271,6 +273,7 @@ export default function EditJob() {
                                     >
                                         <option value="yearly">Per Year</option>
                                         <option value="monthly">Per Month</option>
+                                        <option value="hourly">Per Hour</option>
                                     </select>
                                 </div>
                             </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CandidateDocumentService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -24,10 +25,11 @@ class CandidateProfileController extends Controller
         'salary_expectation'  => ['nullable', 'string', 'max:100'],
     ];
 
-    public function edit(Request $request)
+    public function edit(Request $request, CandidateDocumentService $documents)
     {
         return Inertia::render('Candidate/Profile', [
-            'profile' => $request->user()->only(array_keys(self::RULES)),
+            'profile'   => $request->user()->only(array_keys(self::RULES)),
+            'documents' => $documents->forUser($request->user()),
         ]);
     }
 

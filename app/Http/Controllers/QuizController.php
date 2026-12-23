@@ -33,7 +33,7 @@ class QuizController extends Controller
     public function show(string $slug)
     {
         $quiz = Quiz::published()
-            ->with(['tag:id,name,slug', 'questions:id,quiz_id'])
+            ->with('tag:id,name,slug')
             ->where('slug', $slug)
             ->firstOrFail();
     
@@ -51,10 +51,9 @@ class QuizController extends Controller
             'difficulty'         => $quiz->difficulty,
             'time_limit_minutes' => $quiz->time_limit_minutes,
             'passing_score'      => $quiz->passing_score,
-            'total_marks'        => $quiz->total_marks,
             'max_attempts'       => $quiz->max_attempts,
             'tag'                => $quiz->tag,
-            'questions'          => $quiz->questions,  // just IDs for count
+            ...$this->quizService->visibleTotals($quiz),
         ];
     
         return Inertia::render('Quiz/Show', [

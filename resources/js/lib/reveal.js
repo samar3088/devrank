@@ -91,4 +91,14 @@ export function initReveal() {
     document.documentElement.classList.add('js-reveal');
     // Run after paint so first-frame elements measure correctly.
     requestAnimationFrame(() => scanReveal());
+
+    // Content mounted later without a page visit (a tab, a filter) needs a scan too.
+    if (typeof MutationObserver === 'undefined') return;
+    const hidden = '[data-reveal]:not(.is-revealed), .bar-grow:not(.is-revealed)';
+    new MutationObserver((changes) => {
+        const added = changes.some((c) => [...c.addedNodes].some(
+            (n) => n.nodeType === 1 && (n.matches(hidden) || n.querySelector(hidden))
+        ));
+        if (added) requestAnimationFrame(() => scanReveal());
+    }).observe(document.body, { childList: true, subtree: true });
 }

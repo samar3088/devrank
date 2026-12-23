@@ -71,6 +71,7 @@ class HireService
                     body:  Str::limit(($company->company_name ?: $company->name ?? 'A company') . ' marked you as hired for ' . $job->title . '. Confirm to verify it.', 140),
                     url:   '/hires',
                     icon:  '🎉',
+                    actorId: $job->user_id,
                 );
 
                 return $existing->refresh();
@@ -106,6 +107,7 @@ class HireService
                 body:  Str::limit(($company->company_name ?: $company->name ?? 'A company') . ' marked you as hired for ' . $job->title . '. Confirm to verify it.', 140),
                 url:   '/hires',
                 icon:  '🎉',
+                actorId: $job->user_id,
             );
 
             return $outcome;
@@ -136,6 +138,7 @@ class HireService
             body:  Str::limit(($candidate->name ?? 'A candidate') . ' confirmed their hire for ' . $outcome->role_title . '.', 140),
             url:   '/company/jobs/' . $outcome->application->jobs_listing_id . '/applicants',
             icon:  '✓',
+            actorId: $outcome->candidate_id,
         );
     }
 
@@ -170,6 +173,7 @@ class HireService
                 body:  Str::limit(($candidate->name ?? 'A candidate') . ' indicated the hire for ' . $outcome->role_title . ' did not happen.', 140),
                 url:   '/company/jobs/' . $application?->jobs_listing_id . '/applicants',
                 icon:  '↩️',
+                actorId: $outcome->candidate_id,
             );
         });
     }

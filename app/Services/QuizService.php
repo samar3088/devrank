@@ -49,11 +49,24 @@ class QuizService
             ->withCount(['questions' => function ($q) use ($codingEnabled) {
                 if (! $codingEnabled) $q->where('type', 'mcq');
             }])
+            ->when(! $codingEnabled, fn ($q) => $q->withSum(['questions as total_marks' => fn ($s) => $s->where('type', 'mcq')], 'marks'))
             ->when($tagSlug,    fn ($q) => $q->whereHas('tag', fn ($t) => $t->where('slug', $tagSlug)))
             ->when($difficulty, fn ($q) => $q->where('difficulty', $difficulty))
             ->latest()
             ->paginate(12)
             ->withQueryString();
+    }
+
+    /** The questions and marks a candidate can actually get, coding included only when it can be graded. */
+    public function visibleTotals(Quiz $quiz): array
+    {
+        if ($this->codingEnabled()) {
+            return ['questions_count' => $quiz->questions()->count(), 'total_marks' => $quiz->total_marks];
+        }
+
+        $mcq = $quiz->questions()->where('type', 'mcq')->get(['id', 'marks']);
+
+        return ['questions_count' => $mcq->count(), 'total_marks' => (int) $mcq->sum('marks')];
     }
 
     // ── Single quiz data for attempt page ────────────────────────
@@ -293,10 +306,7 @@ class QuizService
     {
         $answers    = $attempt->answers()->with('question')->get();
         $totalScore = $answers->sum('marks_awarded');
-        // Coding disabled → denominator is MCQ marks only (coding wasn't shown).
-        $totalMarks = $this->codingEnabled()
-            ? ($attempt->quiz->total_marks ?: 1)
-            : max(1, (int) QuizQuestion::where('quiz_id', $attempt->quiz_id)->where('type', 'mcq')->sum('marks'));
+        $totalMarks = max(1, $this->visibleTotals($attempt->quiz)['total_marks']);
         $percentage = round(($totalScore / $totalMarks) * 100, 2);
         $passed     = $percentage >= $attempt->quiz->passing_score;
         $aiFlagged  = $answers->contains('ai_flagged', true);
@@ -310,6 +320,7 @@ class QuizService
         $attempt->update([
             'status'              => 'completed',
             'score'               => $totalScore,
+            'total_marks'         => $totalMarks,
             'percentage'          => $percentage,
             'passed'              => $passed,
             'time_taken_seconds'  => $attempt->quiz->time_limit_minutes * 60 - $attempt->secondsLeft(),
@@ -353,7 +364,7 @@ class QuizService
     // ── Result page data ─────────────────────────────────────────
     public function getAttemptResult(int $attemptId, int $userId): QuizAttempt
     {
-        return QuizAttempt::with([
+        $attempt = QuizAttempt::with([
             'quiz:id,title,slug,passing_score,total_marks,time_limit_minutes,max_attempts',
             'quiz.tag:id,name,slug',
             'answers.question',
@@ -363,6 +374,16 @@ class QuizService
         ->where('user_id', $userId)
         ->where('status', 'completed')
         ->firstOrFail();
+
+        // Out of the marks it was graded against. Attempts from before that was
+        // stored are worked out: with no coding answer, coding did not count.
+        if ($attempt->total_marks) {
+            $attempt->quiz->total_marks = $attempt->total_marks;
+        } elseif (! $attempt->answers->contains(fn ($a) => $a->question?->type === 'coding')) {
+            $attempt->quiz->total_marks = $this->visibleTotals($attempt->quiz)['total_marks'];
+        }
+
+        return $attempt;
     }
 
     // ── Admin stats ──────────────────────────────────────────────

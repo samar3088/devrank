@@ -180,6 +180,13 @@ export default function MainLayout({ children }) {
                                             )}
 
                                             {isCandidate && (
+                                                <Link href="/candidate/saved-searches" className="nav-dropdown-item"
+                                                    onClick={() => setDropdownOpen(false)}>
+                                                    🔔 Saved Searches
+                                                </Link>
+                                            )}
+
+                                            {isCandidate && (
                                                 <Link href="/interests" className="nav-dropdown-item"
                                                     onClick={() => setDropdownOpen(false)}>
                                                     💌 Interests

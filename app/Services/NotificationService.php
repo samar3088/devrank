@@ -31,6 +31,7 @@ class NotificationService
 
         $notification = UserNotification::create([
             'user_id' => $userId,
+            'actor_id' => $actorId,
             'type'    => $type,
             'title'   => $title,
             'body'    => $body,

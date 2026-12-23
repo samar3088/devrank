@@ -5,6 +5,7 @@ import { FullFooter } from '@/Components/Footer';
 import CountUp from '@/Components/CountUp';
 import SaveJobButton from '@/Components/SaveJobButton';
 import { promptDialog, toast } from '@/lib/dialog';
+import { formatSalary } from '@/lib/salary';
 
 export default function JobsIndex() {
     const { jobs, tags, filters, auth, savedJobIds } = usePage().props;
@@ -48,17 +49,6 @@ export default function JobsIndex() {
         return asArray(key).includes(value);
     }
 
-    function formatSalary(min, max, currency) {
-        if (!min && !max) return null;
-        const fmt = (n) => {
-            if (currency === 'INR') return `₹${(n / 100000).toFixed(0)}L`;
-            return `${currency} ${n.toLocaleString()}`;
-        };
-        if (min && max) return `${fmt(min)}–${fmt(max)} LPA`;
-        if (min) return `${fmt(min)}+`;
-        return `Up to ${fmt(max)}`;
-    }
-
     function getInitials(name) {
         if (!name) return '?';
         return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
@@ -79,7 +69,7 @@ export default function JobsIndex() {
                 <div data-reveal style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
                     <div>
                         <h1 style={{ fontSize: '2rem', marginBottom: '6px' }}>Job Board</h1>
-                        <p style={{ color: 'var(--text2)', fontSize: '15px' }}>Jobs from companies with verified Trust Scores. No ghosting guaranteed.</p>
+                        <p style={{ color: 'var(--text2)', fontSize: '15px' }}>See each company's trust score before you apply. It drops when they leave applicants waiting.</p>
                     </div>
                     {auth?.user?.roles?.includes('company') && (
                         <Link href="/company/jobs/create" className="btn-sm btn-primary-sm" style={{ padding: '10px 20px', fontSize: '14px' }}>Post a Job</Link>
@@ -247,8 +237,8 @@ export default function JobsIndex() {
                                         )}
                                     </div>
                                     <div className="pub-job-actions">
-                                        {formatSalary(job.salary_min, job.salary_max, job.salary_currency) && (
-                                            <div className="pub-job-salary">{formatSalary(job.salary_min, job.salary_max, job.salary_currency)}</div>
+                                        {formatSalary(job) && (
+                                            <div className="pub-job-salary">{formatSalary(job)}</div>
                                         )}
                                         <Link href={`/jobs/${job.slug}`} className="btn-sm btn-primary-sm">Apply Now</Link>
                                         {auth?.user?.roles?.includes('candidate') && (

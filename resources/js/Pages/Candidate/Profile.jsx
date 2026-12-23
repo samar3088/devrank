@@ -1,5 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import MainLayout from '@/Layouts/MainLayout';
+import CandidateDocuments from '@/Components/CandidateDocuments';
 import LoadingButton from '@/Components/LoadingButton';
 
 const SECTIONS = [
@@ -24,7 +25,7 @@ const SECTIONS = [
     ] },
 ];
 
-export default function Profile({ profile }) {
+export default function Profile({ profile, documents }) {
     const { auth, flash } = usePage().props;
     const form = useForm(Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, value ?? ''])));
 
@@ -60,6 +61,10 @@ export default function Profile({ profile }) {
                         Save changes
                     </LoadingButton>
                 </form>
+
+                <div style={{ marginTop: 32 }}>
+                    <CandidateDocuments {...documents} />
+                </div>
             </div>
         </MainLayout>
     );

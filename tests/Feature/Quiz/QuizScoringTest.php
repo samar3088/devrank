@@ -256,4 +256,32 @@ class QuizScoringTest extends TestCase
                 ->assertSessionHas('error', 'This quiz is no longer available.');
         }
     }
+
+    /** Coding questions are hidden while nothing can grade them, so no page may count them. */
+    public function test_hidden_coding_questions_are_not_counted_on_any_page(): void
+    {
+        config()->set(['devrank.ai.enabled' => false, 'devrank.judge0.enabled' => false]);
+        $user = $this->user();
+        $quiz = $this->quiz(['total_marks' => 27]);
+        $quiz->questions()->create(['type' => 'coding', 'body' => 'Hidden', 'marks' => 25, 'language' => 'php', 'order_column' => 3]);
+
+        $this->actingAs($user)->get("/quiz/{$quiz->slug}")
+            ->assertInertia(fn (Assert $p) => $p->where('quiz.questions_count', 2)->where('quiz.total_marks', 2)->missing('quiz.questions'));
+        $this->get('/quiz')
+            ->assertInertia(fn (Assert $p) => $p->where('quizzes.data.0.questions_count', 2)->where('quizzes.data.0.total_marks', 2));
+
+        $attempt = $this->start($user, $quiz);
+        $this->answerCorrectly($user, $attempt, $quiz, 2);
+        $this->finish($user, $attempt);
+        $this->get("/quiz/result/{$attempt->id}")
+            ->assertInertia(fn (Assert $p) => $p->where('attempt.score', 2)->where('attempt.quiz.total_marks', 2));
+
+        // Once coding can be graded, it counts again.
+        config()->set('devrank.ai.enabled', true);
+        $this->get("/quiz/{$quiz->slug}")
+            ->assertInertia(fn (Assert $p) => $p->where('quiz.questions_count', 3)->where('quiz.total_marks', 27));
+        // A finished attempt keeps the total it was graded against.
+        $this->get("/quiz/result/{$attempt->id}")
+            ->assertInertia(fn (Assert $p) => $p->where('attempt.percentage', 100)->where('attempt.quiz.total_marks', 2));
+    }
 }

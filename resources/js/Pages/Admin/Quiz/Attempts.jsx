@@ -75,7 +75,7 @@ export default function AdminQuizAttempts() {
                                             {attempt.user?.total_rank_score?.toLocaleString()} pts total rank
                                         </div>
                                     </td>
-                                    <td style={{ fontWeight: 600 }}>{attempt.score} / {quiz.total_marks}</td>
+                                    <td style={{ fontWeight: 600 }}>{attempt.score}</td>
                                     <td>
                                         <span style={{ fontWeight: 700, color: attempt.percentage >= quiz.passing_score ? 'var(--emerald)' : 'var(--coral)' }}>
                                             {Math.round(attempt.percentage)}%
