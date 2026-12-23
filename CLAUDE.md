@@ -169,6 +169,21 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - Login uses `redirect()->intended()`; shared `auth.user.verified` (the bell only polls when verified).
 - **Local:** the XAMPP subfolder URL (`localhost/devrank/public`) loads blank because Vite chunks are requested from `/build/…`; use `php artisan serve` (127.0.0.1:8000).
 
+## Points, quizzes, saved jobs and profile rules (23 Dec 2026)
+- **Quiz attempts run on the server's clock.** `QuizAttempt::secondsLeft()` / `isExpired()` (30 s grace); late answers get 422. MCQ answers can be changed until submit; code is graded once. The save response must never say whether an answer is right.
+- **Retake points:** each attempt stores only the points it ADDED (`rank_points_awarded`), so earlier points are the **sum**, never the max. `completeAttempt()` locks the row: a second submit does nothing.
+- **Challenges** can only be started between their dates (`Quiz::closedReason()`).
+- **Forum points:** `replies.points_awarded` records what a reply earned; none on your own topic or past `limits.daily_rewarded_replies`; own answers cannot be accepted.
+- **Take points away only with `User::deductRankPoints()`.** The column is unsigned, so `GREATEST(score - n, 0)` throws when the score is below n.
+- **Interview reviews:** `limits.daily_reviews` and `limits.review_cooldown_days` per company.
+- **Candidate profile** `/candidate/profile`, **saved jobs** `/saved-jobs` (`saved_jobs`, in export and erasure).
+- **fetch() calls** use `csrfHeaders()` from `resources/js/lib/csrf.js`; there is no csrf meta tag on the page.
+- Rank as "top X%" comes from `CredentialService::topPercent()` only.
+- Trending tags are cached for 10 minutes.
+
+## After every module (Samar, 23 Dec 2026)
+Before a module is called done: remove proven dead code, check queries on a copy with thousands of rows (`EXPLAIN`, query count flat as rows grow), then run the whole test suite again. Unused files and packages are listed for Samar's pick first.
+
 ## Testing approach (no Chrome extension yet)
 - **Routes:** curl audit — log in per role (CSRF via `XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header), GET every page, expect 200.
 - **Write flows:** call the service/controller logic directly in `php artisan tinker` inside a `DB::beginTransaction()` … `DB::rollBack()` so nothing persists. This is how the real bugs were caught.
@@ -182,3 +197,40 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
   `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`
 
 See **handoff.md** for current session state and what's pending.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, use the graph before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. For a precise structural lookup, run a terse `file:line` command — `graphify def NAME`, `graphify callers NAME` / `graphify callees NAME` (add `--depth 3` for callers of callers), `graphify chain FROM TO`, `graphify importers FILE`, `graphify tests NAME`, or `graphify outline FILE`; `callers` already cross-checks with rg, so do not grep again to confirm. Use `graphify query "<question>"` for a broad question about how a feature spans files. Read raw files only for the lines these commands point to. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+
+## Add-ons: Superpowers, Ponytail, Graphify, RTK (Samar, 22 Dec 2026)
+
+Installed for this project only. **These rules override the add-ons' own skills and modes.**
+
+**Suggest first, Samar picks.** Whatever an add-on or a check finds, list it and stop. Change nothing until Samar picks the items to resolve. This covers:
+- **Bugs:** what, where (file:line or URL), how it was proved, severity.
+- **Security:** checked against `C:\Users\samsr\.claude\Security-Checks.md`.
+- **DPDP** (India, 2023): checked against `C:\Users\samsr\.claude\DPDP-Checks.md`. Every personal field must reach both export and erasure in `AccountService`.
+- **Functionality and code improvements,** including Ponytail's shorter code. Each suggestion says what it removes and how behaviour is proved unchanged (the tests that cover it, or one to add). Never cut validation, access checks, privacy rules, rate limits, audit logs or loaders to save lines.
+
+Fix only what Samar picks. Every fix gets a test proved to fail with the fix undone (`Testing-Instructions.md` rule 3, step 18).
+
+**Always read the global rule files** in `C:\Users\samsr\.claude\`, never a copy inside this project.
+
+**Limits on the add-ons:**
+- No git worktrees and no branches: work in place on `main`.
+- No subagents unless Samar asks.
+- Add-ons never commit, and that includes `.gitignore` changes. Commits happen on Samar's yes; ask which account before a push.
+- Ponytail writes no `shortcut:` comments into the code; it lists the shortcut in its suggestion instead. Its task board and webhook stay off, and `/ponytail-task-to-pr` is used only if Samar asks for it by name.
+- Graphify runs locally only (no hosted service, no API keys), not `--strict`.
+- RTK shortens command output. Use `rtk bypass <cmd>` when the full output matters, such as a failing test's whole trace. Telemetry stays off.
+
+**Development files stay git-ignored:** the add-on skills and settings, Graphify's files, `.rtk/`, `_deploy/` and `docs/plans/`.
+
+**How work is finished:** local first, production only after Samar confirms the local results, under `Testing-Instructions.md` rule 6.3. `_deploy/` at the project root holds only the files to upload, checked file by file, with `UPDATE-STEPS-<date>.md` and the server commands. Empty it as soon as Samar confirms the upload. This replaces the older `devrank-deploy\sync.ps1` steps above (that folder was not on the PC on 23 Dec 2026). The full order is section 4 of `docs/plans/code-check-testing-features-plan.md`.

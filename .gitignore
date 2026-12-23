@@ -22,6 +22,23 @@ yarn-error.log
 /.vscode
 /.zed
 
+# Claude add-ons and development support files (Samar, 22 Dec 2026)
+/.claude/skills/
+/.claude/settings.json
+/.claude/settings.local.json
+/.claude/CLAUDE.md
+# Older local copies of the global rule files, and the local test tracker
+/.claude/*-References.md
+/.claude/Security-Checks.md
+/.claude/Testing-*.md
+/.graphifyignore
+/graphify-out/
+/.rtk/
+/docs/plans/
+
+# Deploy set for upload; emptied after Samar confirms the upload
+/_deploy/
+
 # DB dumps/backups — never commit or deploy
 *.sql
 /_deploy
