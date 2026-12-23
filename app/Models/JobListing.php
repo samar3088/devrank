@@ -44,7 +44,19 @@ class JobListing extends Model
             'applications_count' => 'integer',
             'published_at' => 'datetime',
             'expires_at' => 'datetime',
+            'closed_for_silence_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Reopened after being closed for silence: give back the days it was closed.
+        static::updating(function (JobListing $job) {
+            if ($job->isDirty('status') && $job->status === 'active' && $job->closed_for_silence_at) {
+                $job->expires_at = $job->expires_at?->addSeconds((int) $job->closed_for_silence_at->diffInSeconds(now()));
+                $job->closed_for_silence_at = null;
+            }
+        });
     }
 
     public function company()
@@ -70,6 +82,14 @@ class JobListing extends Model
     public function scopeFeatured($query)
     {
         return $query->where('is_featured', true);
+    }
+
+    /** Its company left applicants waiting past the closing date: they get their answers before it opens again. */
+    public function mustAnswerFirst(): bool
+    {
+        return $this->status !== 'active' && $this->applications()->awaitingReply()
+            ->when(! $this->closed_for_silence_at, fn ($q) => $q->where('job_closes_at', '<=', now()))
+            ->exists();
     }
 
     public function isExpired(): bool

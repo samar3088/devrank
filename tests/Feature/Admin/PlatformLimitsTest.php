@@ -15,7 +15,7 @@ class PlatformLimitsTest extends TestCase
 {
     use MakesUsers;
 
-    private const NEW = ['daily_rewarded_replies' => 1, 'daily_reviews' => 2, 'review_cooldown_days' => 10];
+    private const NEW = ['daily_rewarded_replies' => 1, 'daily_reviews' => 2, 'review_cooldown_days' => 10, 'silent_job_days' => 30];
 
     private function review(User $user, string $company)
     {
@@ -46,7 +46,8 @@ class PlatformLimitsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Settings')
                 ->where('limits.daily_rewarded_replies', 3)
                 ->where('limits.daily_reviews', 1)
-                ->where('limits.review_cooldown_days', 90));
+                ->where('limits.review_cooldown_days', 90)
+                ->where('limits.silent_job_days', 21));
 
         $user = $this->user();
         $this->review($user, 'QA Test A')->assertSessionHasNoErrors();
@@ -88,7 +89,7 @@ class PlatformLimitsTest extends TestCase
     public function test_bad_values_are_refused_and_nothing_is_saved(): void
     {
         $this->actingAs($this->user('super_admin'));
-        foreach ([['daily_rewarded_replies' => -1], ['daily_reviews' => 0], ['review_cooldown_days' => 5000], ['daily_reviews' => 'many'], ['daily_reviews' => null]] as $bad) {
+        foreach ([['daily_rewarded_replies' => -1], ['daily_reviews' => 0], ['review_cooldown_days' => 5000], ['daily_reviews' => 'many'], ['daily_reviews' => null], ['silent_job_days' => 14], ['silent_job_days' => 91]] as $bad) {
             $this->put('/admin/settings', [...self::NEW, ...$bad])->assertSessionHasErrors(array_key_first($bad));
         }
         $this->assertSame(0, Setting::count());

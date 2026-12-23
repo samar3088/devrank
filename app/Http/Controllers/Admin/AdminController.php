@@ -82,6 +82,12 @@ class AdminController extends Controller
     public function updateJobStatus(Request $request, JobListing $job)
     {
         $request->validate(['status' => ['required', 'in:active,paused,closed,expired']]);
+        if ($request->status === 'active' && $job->mustAnswerFirst()) {
+            return back()->with('error', 'Applicants are still waiting. The company has to answer them before this job can open again.');
+        }
+        if ($request->status === 'active' && ! ($job->salary_min && $job->salary_max)) {
+            return back()->with('error', 'This job has no salary. The company has to add one before it can open again.');
+        }
         $this->adminService->updateJobStatus($job, $request->status);
         return back()->with('success', 'Job status updated.');
     }

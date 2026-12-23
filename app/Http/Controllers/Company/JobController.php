@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Company;
 use App\Http\Controllers\Controller;
 use App\Models\JobApplication;
 use App\Models\JobListing;
+use App\Models\Setting;
 use App\Services\HireService;
 use App\Services\JobService;
 use Illuminate\Http\Request;
@@ -68,8 +69,7 @@ class JobController extends Controller
             'location' => ['nullable', 'string', 'max:255'],
             'experience_level' => ['nullable', 'in:junior,mid,senior,lead,principal'],
             'experience_range' => ['nullable', 'string', 'max:50'],
-            'salary_min' => ['nullable', 'integer', 'min:0'],
-            'salary_max' => ['nullable', 'integer', 'min:0', Rule::when($request->filled('salary_min'), 'gte:salary_min')],
+            ...$this->salaryRules($request, true),
             'salary_currency' => ['nullable', 'alpha:ascii', 'size:3'],
             'salary_period' => ['nullable', 'in:yearly,monthly,hourly'],
             'tags' => ['nullable', 'array', 'max:10'],
@@ -129,8 +129,7 @@ class JobController extends Controller
             'location'         => ['nullable', 'string', 'max:255'],
             'experience_level' => ['nullable', 'string', 'max:100'],
             'experience_range' => ['nullable', 'string', 'max:100'],
-            'salary_min'       => ['nullable', 'numeric', 'min:0'],
-            'salary_max'       => ['nullable', 'numeric', 'min:0', Rule::when($request->filled('salary_min'), 'gte:salary_min')],
+            ...$this->salaryRules($request, $request->input('status') === 'active'),
             'salary_currency'  => ['nullable', 'alpha:ascii', 'size:3'],
             'salary_period'    => ['nullable', 'in:yearly,monthly,hourly'],
             'status'           => ['required', 'in:active,paused,closed'],
@@ -138,10 +137,25 @@ class JobController extends Controller
             'tags.*'           => ['integer', 'exists:tags,id'],
         ]);
         
+        if ($validated['status'] === 'active' && $job->mustAnswerFirst()) {
+            return back()->withErrors(['status' => 'Answer every waiting applicant first. Then you can set this job to Active again.']);
+        }
+
         $this->jobService->updateJob($job, $validated);
         
         return redirect()->route('company.jobs.index')
             ->with('success', 'Job updated successfully.');
+    }
+
+    /** Every open job shows its pay. An older job without it can still be paused or closed. */
+    private function salaryRules(Request $request, bool $required): array
+    {
+        $needed = $required ? 'required' : 'nullable';
+
+        return [
+            'salary_min' => [$needed, 'integer', 'between:1,1000000000'],
+            'salary_max' => [$needed, 'integer', 'between:1,1000000000', Rule::when($request->filled('salary_min'), 'gte:salary_min')],
+        ];
     }
 
     /**
@@ -151,6 +165,10 @@ class JobController extends Controller
     {
         if (!$job->isOwnedBy($request->user())) {
             abort(403);
+        }
+
+        if ($job->applications()->awaitingReply()->exists()) {
+            return back()->with('error', 'Answer every waiting applicant first. Then you can delete this job.');
         }
 
         $this->jobService->deleteJob($job);
@@ -181,10 +199,12 @@ class JobController extends Controller
                 'status'   => $job->status,
                 'location' => $job->location,
                 'job_type' => $job->job_type,
+                'closed_for_silence_at' => $job->closed_for_silence_at,
             ],
             'applicants'   => $applicants,
             'statuses'     => ['applied', 'reviewing', 'shortlisted', 'interview', 'offered', 'rejected'],
             'slaDays'      => (int) config('devrank.sla.response_days', 14),
+            'closeDays'    => Setting::limit('silent_job_days'),
             'slaOverdue'   => $slaCounts['overdue'],
             'awaitingCount'=> $slaCounts['awaiting'],
         ]);

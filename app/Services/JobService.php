@@ -3,9 +3,13 @@
 namespace App\Services;
 
 use App\Models\CandidateDocument;
+use App\Models\JobApplication;
 use App\Models\JobListing;
+use App\Models\Setting;
 use App\Models\Tag;
 use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class JobService
@@ -212,9 +216,9 @@ class JobService
     }
 
     /**
-     * Get single public job by slug
+     * Get single public job by slug. Someone who applied can open it after it closed.
      */
-    public function getPublicJob(string $slug)
+    public function getPublicJob(string $slug, ?int $viewerId = null)
     {
         return JobListing::with([
             'company:id,name,company_name,company_website,company_size,industry,trust_score,company_description',
@@ -222,7 +226,8 @@ class JobService
         ])
         ->withCount('applications')
         ->where('slug', $slug)
-        ->where('status', 'active')
+        ->where(fn ($q) => $q->where('status', 'active')
+            ->when($viewerId, fn ($q) => $q->orWhereHas('applications', fn ($a) => $a->where('user_id', $viewerId))))
         ->firstOrFail();
     }
 
@@ -370,9 +375,7 @@ class JobService
     {
         $cutoff = now()->subDays((int) config('devrank.sla.response_days', 14));
 
-        $awaiting = $job->applications()
-            ->where('status', 'applied')
-            ->whereNull('responded_at');
+        $awaiting = $job->applications()->awaitingReply();
 
         return [
             'awaiting' => (clone $awaiting)->count(),
@@ -469,6 +472,96 @@ class JobService
         if ($company) {
             app(ScoreService::class)->updateTrustScoreForUser($company);
         }
+    }
+
+    /**
+     * Days this company usually takes to answer an applicant: the middle value,
+     * rounded up. Null until it has answered three. Applicants left waiting past
+     * the reply limit count with the days they have waited so far.
+     */
+    public function replyDays(int $companyId): ?int
+    {
+        // Deleted jobs count too, as they do in the trust score.
+        $applications = JobApplication::whereIn('jobs_listing_id', JobListing::withTrashed()->where('user_id', $companyId)->select('id'))
+            ->where(fn ($q) => $q->whereNotNull('responded_at')->orWhere(fn ($w) => $w->overdue()))
+            ->get(['created_at', 'responded_at']);
+
+        if ($applications->whereNotNull('responded_at')->count() < 3) {
+            return null;
+        }
+        $seconds = $applications->map(fn ($a) => $a->created_at->diffInSeconds($a->responded_at ?? now()));
+
+        return max(1, (int) ceil($seconds->median() / 86400));
+    }
+
+    /**
+     * Nightly: tell companies about applicants who have waited too long, and close
+     * the jobs whose applicants are still waiting on the date given in that notice.
+     */
+    public function closeSilentJobs(): array
+    {
+        $remindAfter = (int) config('devrank.sla.response_days', 14);
+        $closesAt    = now()->addDays(max(1, Setting::limit('silent_job_days') - $remindAfter))->startOfDay();
+        $notifier    = app(NotificationService::class);
+        $reminded = $closed = 0;
+
+        // Closing comes first, so a notice never gives a date that has passed.
+        $silent = fn () => JobListing::where('status', 'active')
+            ->whereIn('id', JobApplication::awaitingReply()->where('job_closes_at', '<=', now())->select('jobs_listing_id'));
+
+        $silent()->chunkById(200, function ($jobs) use ($silent, $notifier, &$closed) {
+            foreach ($jobs as $job) {
+                DB::transaction(function () use ($job, $silent, $notifier, &$closed) {
+                    // Checked again here: the company may have answered since this list was read.
+                    if (! $silent()->whereKey($job->id)->lockForUpdate()->first()) {
+                        return;
+                    }
+                    $job->forceFill(['status' => 'closed', 'closed_for_silence_at' => now()])->save();
+                    $notifier->notify(
+                        user:  $job->user_id,
+                        type:  'job_closed_silent',
+                        title: 'Your job was closed',
+                        body:  '"' . Str::limit($job->title, 60) . '" closed because applicants waited too long for an answer. Answer them all to reopen it.',
+                        url:   "/company/jobs/{$job->id}/applicants",
+                        icon:  '🔒',
+                    );
+                    $closed++;
+                });
+            }
+        });
+
+        // Open jobs get a closing date (again, if the first notice had none); the others only a notice.
+        foreach ([true, false] as $open) {
+            $due = fn () => JobApplication::overdue()->whereNull($open ? 'job_closes_at' : 'reply_reminded_at');
+
+            JobListing::where('status', $open ? '=' : '!=', 'active')->whereIn('id', $due()->select('jobs_listing_id'))
+                ->withMin(['applications as first_date' => fn ($q) => $q->awaitingReply()], 'job_closes_at')
+                ->chunkById(200, function ($jobs) use ($open, $due, $remindAfter, $closesAt, $notifier, &$reminded) {
+                    foreach ($jobs as $job) {
+                        DB::transaction(function () use ($job, $open, $due, $remindAfter, $closesAt, $notifier, &$reminded) {
+                            $count = $due()->where('jobs_listing_id', $job->id)
+                                ->update(['reply_reminded_at' => now()] + ($open ? ['job_closes_at' => $closesAt] : []));
+                            if (! $count) {
+                                return;
+                            }
+                            // Someone who applied earlier may already have set an earlier date.
+                            $first = min($closesAt, Carbon::parse($job->first_date ?? $closesAt));
+                            $notifier->notify(
+                                user:  $job->user_id,
+                                type:  'applicants_waiting',
+                                title: 'Applicants are waiting for your answer',
+                                body:  $count . ' ' . Str::plural('applicant', $count) . ' for "' . Str::limit($job->title, 60) . "\" waited {$remindAfter} days or more."
+                                    . ($open ? ' Answer by ' . $first->copy()->subDay()->format('j M Y') . ' or the job closes.' : ''),
+                                url:   "/company/jobs/{$job->id}/applicants",
+                                icon:  '⏰',
+                            );
+                            $reminded++;
+                        });
+                    }
+                });
+        }
+
+        return ['reminded' => $reminded, 'closed' => $closed];
     }
 
     /**

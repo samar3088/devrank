@@ -6,6 +6,9 @@ Schedule::command('jobs:expire')->dailyAt('00:00');
 
 // Recompute integrity/trust scores daily so applications that silently cross the
 // response SLA (with no status event to trigger a recompute) still dock trust.
+// After jobs:expire, so a job that ended on its own is not closed for silence.
+Schedule::command('jobs:close-silent')->dailyAt('00:05');
+
 Schedule::command('devrank:recompute-scores')->dailyAt('02:00');
 
 // Drain the queue from inside the scheduler so the shared host needs only ONE cron

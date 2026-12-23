@@ -15,6 +15,7 @@ class SettingController extends Controller
         'daily_rewarded_replies' => 'between:0,100',
         'daily_reviews'          => 'between:1,20',
         'review_cooldown_days'   => 'between:0,730',
+        'silent_job_days'        => 'between:15,90',
     ];
 
     public function edit()
@@ -35,6 +36,7 @@ class SettingController extends Controller
                 'daily_rewarded_replies' => 'answers per day',
                 'daily_reviews'          => 'reviews per day',
                 'review_cooldown_days'   => 'waiting days',
+                'silent_job_days'        => 'days before a job closes',
             ],
         );
 

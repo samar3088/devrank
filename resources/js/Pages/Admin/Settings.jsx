@@ -7,6 +7,7 @@ const FIELDS = [
     { name: 'daily_rewarded_replies', label: 'Forum answers that earn points, per person per day', hint: 'Later answers are still posted, without points. 0 to 100.', min: 0, max: 100 },
     { name: 'daily_reviews', label: 'Interview reviews a person can post per day', hint: '1 to 20.', min: 1, max: 20 },
     { name: 'review_cooldown_days', label: 'Days before a person can review the same company again', hint: '0 to 730. 0 means no waiting time.', min: 0, max: 730 },
+    { name: 'silent_job_days', label: 'Days an applicant can wait for an answer before the job closes', hint: '15 to 90. After 14 days the company gets a notice with the closing date. A date already given does not change.', min: 15, max: 90 },
 ];
 
 export default function AdminSettings() {

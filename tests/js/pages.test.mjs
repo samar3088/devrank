@@ -291,3 +291,47 @@ test('AA: phones get a menu button that opens the main links', async () => {
     assert.match(phone, /\.nav-links\.open \{[^}]*display: flex/);
     assert.match(phone, /\.nav-menu-btn \{[^}]*display: inline-flex/);
 });
+
+test('Reply time reads the same on the job page and the company profile', async () => {
+    const company = { id: 1, name: 'QA', company_name: 'QA Test Ltd', trust_score: 90 };
+    for (const [days, text] of [[null, 'No reply history yet'], [1, 'Usually replies within a day'], [3, 'Usually replies in 3 days']]) {
+        assert.match(await html('Pages/JobBoard/Show.jsx', { job: JOB, reply_days: days }), new RegExp(text));
+        assert.match(await html('Pages/PublicProfile/CompanyProfile.jsx', { company, active_jobs: [], reply_days: days }), new RegExp(text));
+    }
+    // The badge follows real answers, not the trust score a company starts with.
+    for (const [days, badge] of [[null, false], [3, true], [4, false]]) {
+        assert.equal(/⚡ Fast/.test(await html('Pages/PublicProfile/CompanyProfile.jsx', { company, active_jobs: [], reply_days: days })), badge);
+    }
+});
+
+test('A company sees why its job was closed and what to do', async () => {
+    const closed = { ...JOB, status: 'closed', closed_for_silence_at: '2026-12-22' };
+    const applicants = { data: [], links: [], total: 0 };
+    const pages = [
+        ['Pages/Company/Jobs/Index.jsx', job => ({ jobs: { data: [job], links: [], last_page: 1, total: 1 }, filters: { status: 'all' } })],
+        ['Pages/Company/Jobs/Edit.jsx', job => ({ job, tags: [] })],
+        ['Pages/Company/Jobs/Applicants.jsx', job => ({ job, applicants, statuses: [], slaDays: 14, closeDays: 21, slaOverdue: 0, awaitingCount: 1 })],
+    ];
+    for (const [file, props] of pages) {
+        assert.match(await html(file, props(closed)), /closed because applicants were left waiting/i, file);
+        assert.doesNotMatch(await html(file, props(JOB)), /left waiting/i, file);
+    }
+    assert.match(await html(pages[2][0], pages[2][1](JOB)), /closes by itself after 21 days/);
+});
+
+test('An applicant opening a closed job reads that it is closed', async () => {
+    const props = { auth: CANDIDATE, hasApplied: true, shareable: {}, documents: { resumes: [], letters: [] } };
+    const closed = await html('Pages/JobBoard/Show.jsx', { ...props, job: { ...JOB, status: 'closed' } });
+    assert.match(closed, /no longer open/);
+    assert.doesNotMatch(closed, /days left|Save Job/);
+    assert.doesNotMatch(await html('Pages/JobBoard/Show.jsx', { ...props, job: JOB }), /no longer open/);
+});
+
+test('The salary is required when posting and editing a job', async () => {
+    for (const [file, props] of [['Pages/Company/Jobs/Create.jsx', { tags: [], monthlyPostsRemaining: 5 }], ['Pages/Company/Jobs/Edit.jsx', { job: JOB, tags: [] }]]) {
+        const page = await html(file, props);
+        assert.equal(page.match(/<input type="number"[^>]*required=""[^>]*min="1"/g)?.length, 2, file);
+        assert.doesNotMatch(page, /Salary \(Optional\)/);
+    }
+    assert.doesNotMatch(await html('Pages/Company/Jobs/Edit.jsx', { job: { ...JOB, status: 'closed' }, tags: [] }), /required=""[^>]*min="1"/);
+});

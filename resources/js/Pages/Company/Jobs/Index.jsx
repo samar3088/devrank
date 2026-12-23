@@ -56,6 +56,9 @@ export default function JobsIndex() {
             {flash?.success && (
                 <div className="flash-success">✓ {flash.success}</div>
             )}
+            {flash?.error && (
+                <div className="flash-error" role="alert">{flash.error}</div>
+            )}
 
             {/* Header */}
             <div className="jobs-header" data-reveal>
@@ -151,6 +154,11 @@ export default function JobsIndex() {
                                         <span className="job-card-stat">⏳ Expires {formatDate(job.expires_at)}</span>
                                     )}
                                 </div>
+                                {job.closed_for_silence_at && (
+                                    <div style={{ marginTop: 10, fontSize: 13, color: 'var(--coral)' }}>
+                                        Closed because applicants were left waiting. Answer them all to reopen it.
+                                    </div>
+                                )}
                             </div>
                             <div className="job-card-actions">
                                 {formatSalary(job) && (

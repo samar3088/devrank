@@ -1,6 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import CountUp from '@/Components/CountUp';
+import { toast } from '@/lib/dialog';
 import { AdminFilterBar, AdminPagination, fmtDate } from '@/Pages/Admin/AdminShared';
 
 export default function AdminJobs() {
@@ -11,7 +12,10 @@ export default function AdminJobs() {
     }
 
     function setStatus(id, status) {
-        router.post(`/admin/jobs/${id}/status`, { status }, { preserveScroll: true });
+        router.post(`/admin/jobs/${id}/status`, { status }, {
+            preserveScroll: true,
+            onSuccess: ({ props }) => props.flash?.error && toast(props.flash.error, 'error'),
+        });
     }
 
     const statusColor = { active: 'green', paused: 'amber', closed: 'gray', expired: 'red' };

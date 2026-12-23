@@ -223,13 +223,14 @@ export default function EditJob() {
 
                         {/* Salary */}
                         <div className="job-form-section" data-reveal>
-                            <div className="job-form-section-title">Salary (Optional)</div>
+                            <div className="job-form-section-title">Salary</div>
 
                             <div className="form-row">
                                 <div className="form-group">
                                     <label className="form-label">Minimum</label>
                                     <input
                                         type="number"
+                                        required={form.data.status === 'active'} min="1" step="1"
                                         className="form-input"
                                         placeholder="e.g. 1200000"
                                         value={form.data.salary_min}
@@ -241,6 +242,7 @@ export default function EditJob() {
                                     <label className="form-label">Maximum</label>
                                     <input
                                         type="number"
+                                        required={form.data.status === 'active'} min="1" step="1"
                                         className="form-input"
                                         placeholder="e.g. 1800000"
                                         value={form.data.salary_max}
@@ -296,6 +298,13 @@ export default function EditJob() {
                                 <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 6 }}>
                                     Pausing a job hides it from the public board without deleting it.
                                 </div>
+                                {form.errors.status && <span className="form-error">{form.errors.status}</span>}
+                                {job.closed_for_silence_at && (
+                                    <div style={{ fontSize: 13, color: 'var(--coral)', marginTop: 8 }}>
+                                        Closed because applicants were left waiting.{' '}
+                                        <Link href={`/company/jobs/${job.id}/applicants`} style={{ color: 'inherit', textDecoration: 'underline' }}>Answer them all</Link>, then set it to Active.
+                                    </div>
+                                )}
                             </div>
                         </div>
 

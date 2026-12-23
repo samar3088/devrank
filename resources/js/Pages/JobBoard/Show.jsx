@@ -2,6 +2,7 @@ import { Head, Link, usePage, useForm } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { toast, confirmDialog, copyToClipboard } from '@/lib/dialog';
 import { formatSalary } from '@/lib/salary';
+import { replyTime } from '@/lib/replyTime';
 import MainLayout from '@/Layouts/MainLayout';
 import LoadingButton from '@/Components/LoadingButton';
 import SaveJobButton from '@/Components/SaveJobButton';
@@ -9,7 +10,7 @@ import CountUp from '@/Components/CountUp';
 import { FullFooter } from '@/Components/Footer';
 
 export default function JobShow() {
-    const { job, auth, hasApplied, canApply, isSaved, flash, shareable, documents } = usePage().props;
+    const { job, auth, hasApplied, canApply, isSaved, flash, shareable, documents, reply_days } = usePage().props;
 
     function getInitials(name) {
         if (!name) return '?';
@@ -54,6 +55,12 @@ export default function JobShow() {
                 {flash?.error && (
                     <div style={{ background: 'var(--coral-soft)', border: '1px solid var(--coral-border)', color: 'var(--coral)', padding: '12px 18px', borderRadius: 'var(--r)', marginBottom: '16px', fontSize: '14px' }}>
                         {flash.error}
+                    </div>
+                )}
+
+                {job.status !== 'active' && (
+                    <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text2)', padding: '12px 18px', borderRadius: 'var(--r)', marginBottom: '16px', fontSize: '14px' }}>
+                        This job is no longer open. You can see it because you applied.
                     </div>
                 )}
 
@@ -123,14 +130,15 @@ export default function JobShow() {
                             <Link href="/account" className="apply-btn-full">Log In to Apply</Link>
                         )}
 
-                        {auth?.user?.roles?.includes('candidate') && (
+                        {job.status === 'active' && auth?.user?.roles?.includes('candidate') && (
                             <SaveJobButton jobId={job.id} saved={isSaved} className="save-btn-full" />
                         )}
                         <hr className="apply-divider" />
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            <div className="apply-stat-row"><span className="apply-stat-label">Deadline</span><span className="apply-stat-value">{daysLeft(job.expires_at)}</span></div>
+                            <div className="apply-stat-row"><span className="apply-stat-label">Deadline</span><span className="apply-stat-value">{job.status === 'active' ? daysLeft(job.expires_at) : 'Closed'}</span></div>
                             <div className="apply-stat-row"><span className="apply-stat-label">Applicants</span><span className="apply-stat-value"><CountUp end={job.applications_count} /></span></div>
+                            <div className="apply-stat-row"><span className="apply-stat-label">Reply time</span><span className="apply-stat-value">{replyTime(reply_days)}</span></div>
                             <div className="apply-stat-row"><span className="apply-stat-label">Work Mode</span><span className="apply-stat-value">{job.work_mode}</span></div>
                             <div className="apply-stat-row"><span className="apply-stat-label">Experience</span><span className="apply-stat-value">{job.experience_range || job.experience_level || '—'}</span></div>
                         </div>

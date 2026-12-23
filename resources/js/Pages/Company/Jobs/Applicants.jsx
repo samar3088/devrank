@@ -21,7 +21,7 @@ const HIRE_BADGE = {
 };
 
 export default function Applicants() {
-    const { job, applicants, statuses, slaDays, slaOverdue, awaitingCount } = usePage().props;
+    const { job, applicants, statuses, slaDays, closeDays, slaOverdue, awaitingCount } = usePage().props;
 
     const header = (
         <div className="dash-header">
@@ -34,7 +34,7 @@ export default function Applicants() {
             </div>
             <div className="dash-header-actions">
                 <Link href={`/company/jobs/${job.id}/edit`} className="btn-sm btn-outline-sm pop-on-active">Edit Job</Link>
-                <Link href={`/jobs/${job.slug}`} className="btn-sm btn-primary-sm pop-on-active">View Public Post</Link>
+                {job.status === 'active' && <Link href={`/jobs/${job.slug}`} className="btn-sm btn-primary-sm pop-on-active">View Public Post</Link>}
             </div>
         </div>
     );
@@ -49,7 +49,7 @@ export default function Applicants() {
                     <span style={{ fontSize: 13, color: 'var(--text3)' }}>Move candidates through your hiring pipeline</span>
                 </div>
 
-                {(awaitingCount > 0 || slaOverdue > 0) && (
+                {(awaitingCount > 0 || job.closed_for_silence_at) && (
                     <div
                         data-reveal="fade"
                         style={{
@@ -69,6 +69,8 @@ export default function Applicants() {
                                 {slaDays}-day response SLA — unanswered applicants lower your <strong>trust score</strong>.</>
                             )}
                             {slaOverdue === 0 && awaitingCount > 0 && <> Respond within {slaDays} days to protect your trust score.</>}
+                            {awaitingCount > 0 && job.status === 'active' && <> A job closes by itself after {closeDays} days without an answer.</>}
+                            {job.closed_for_silence_at && <> This job was closed because applicants were left waiting. {awaitingCount > 0 ? 'Answer them all, then set it to Active on the Edit page.' : 'Everyone has an answer now, so you can set it to Active on the Edit page.'}</>}
                         </span>
                     </div>
                 )}

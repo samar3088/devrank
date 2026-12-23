@@ -107,32 +107,31 @@ class PublicProfileService
             ->latest()
             ->get();
 
-        // All job ids once (was re-querying jobListings() for ids and again for
-        // the count) — jobs_count derives from the same collection.
-        $jobIds = $user->jobListings()->pluck('id');
+        // Deleted jobs still count for the response rate, not for jobs_count.
+        $jobs = $user->jobListings()->withTrashed()->get(['id', 'deleted_at']);
+        $jobIds = $jobs->pluck('id');
 
         // Real response rate — share of received applications the company has
-        // actually responded to (moved off "applied"). Null when none received.
-        // Total + responded in one grouped-less aggregate query.
+        // actually responded to, out of those answered or still waiting. Null when none.
         $responseRate = null;
         if ($jobIds->isNotEmpty()) {
-            $apps = \App\Models\JobApplication::whereIn('jobs_listing_id', $jobIds)
-                ->selectRaw("COUNT(*) as total, SUM(status <> 'applied') as responded")
-                ->first();
-            $totalApps = (int) ($apps->total ?? 0);
-            if ($totalApps > 0) {
-                $responseRate = (int) round(100 * (int) $apps->responded / $totalApps);
+            $applications = \App\Models\JobApplication::whereIn('jobs_listing_id', $jobIds);
+            $answered = (clone $applications)->where(fn ($q) => $q->where('status', '!=', 'applied')->orWhereNotNull('responded_at'))->count();
+            $received = $answered + $applications->awaitingReply()->count();
+            if ($received > 0) {
+                $responseRate = (int) round(100 * $answered / $received);
             }
         }
 
         return [
             'company'     => $user,
             'active_jobs' => $activeJobs,
-            'jobs_count'  => $jobIds->count(),
+            'jobs_count'  => $jobs->whereNull('deleted_at')->count(),
             // Verified hires (#11) — a provable, two-sided hiring track record.
             'verified_hires' => app(HireService::class)->verifiedHireCount($user->id),
             // Real hiring-conduct signal (replaces the old hardcoded mock stats).
             'response_rate'  => $responseRate,
+            'reply_days'     => app(JobService::class)->replyDays($user->id),
         ];
     }
 

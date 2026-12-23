@@ -207,6 +207,15 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - **Phone menu:** at 768 px and below `.nav-links` is a panel opened by `.nav-menu-btn` in `MainLayout`.
 - **Page grids:** use `grid-2`, `grid-4` or `layout-sidebar-right`, and `minmax(0, 1fr)` instead of plain `1fr` in layouts. `npm run test:pages` fails on a fixed inline grid.
 
+## Honest jobs (module 4, 23 Dec 2026)
+- **Salary:** both amounts are required (above 0) while a job is active; an older job without them can still be paused or closed (`JobController::salaryRules`).
+- **Reply time:** `JobService::replyDays()` = middle value over answered applicants plus those waiting past `sla.response_days`; null (shown as "No reply history yet") until three were answered. Wording lives in `resources/js/lib/replyTime.js`; the "Fast Responder" badge needs 3 days or less.
+- **Silent jobs:** `jobs:close-silent` (daily 00:05) sends a notice after `sla.response_days` with a closing date (`job_applications.job_closes_at`) and closes the job on that date (`jobs_listing.closed_for_silence_at`). The date never moves once given. The days come from `Setting::limit('silent_job_days')` (default 21, 15 to 90, `/admin/settings`). A notice for a job that is not open carries no date; it gets one after the job opens.
+- **Opening again** (company or admin) is refused by `JobListing::mustAnswerFirst()` while applicants wait; the days it was closed are added to `expires_at` by the model, so change a job's status through the model, not a query.
+- **Who is waiting:** use the scopes `JobApplication::awaitingReply()` and `overdue()`; closed accounts do not count.
+- **Deleting a job** is refused while someone waits. Deleted jobs still count in the trust score, response rate and reply time.
+- **A closed job's page** opens only for people who applied.
+
 ## After every module (Samar, 23 Dec 2026)
 Before a module is called done: remove proven dead code, check queries on a copy with thousands of rows (`EXPLAIN`, query count flat as rows grow), then run the whole test suite again. Unused files and packages are listed for Samar's pick first.
 

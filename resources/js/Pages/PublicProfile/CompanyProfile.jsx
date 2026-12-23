@@ -4,9 +4,10 @@ import MainLayout from '@/Layouts/MainLayout';
 import { FullFooter } from '@/Components/Footer';
 import CountUp from '@/Components/CountUp';
 import { formatSalary } from '@/lib/salary';
+import { replyTime } from '@/lib/replyTime';
 
 export default function CompanyProfile() {
-    const { company, active_jobs, jobs_count, total_jobs_posted, verified_hires, response_rate } = usePage().props;
+    const { company, active_jobs, jobs_count, total_jobs_posted, verified_hires, response_rate, reply_days } = usePage().props;
     const [activeTab, setActiveTab] = useState('trust');
     const tabs = useRef(null);
 
@@ -21,6 +22,7 @@ export default function CompanyProfile() {
     }
 
     const trustScore = company.trust_score || 0;
+    const fastReplies = reply_days > 0 && reply_days <= 3;
 
     return (
         <MainLayout>
@@ -51,7 +53,8 @@ export default function CompanyProfile() {
                                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
                                         {trustScore >= 80 && <span className="badge badge-amber">🏅 Transparent Employer</span>}
                                         {trustScore >= 70 && <span className="badge badge-cyan">✅ Trusted Hirer</span>}
-                                        {trustScore >= 60 && <span className="badge badge-cyan">⚡ Fast Responder</span>}
+                                        {fastReplies && <span className="badge badge-cyan">⚡ Fast Responder</span>}
+                                        <span className="badge badge-cyan">⏱ {replyTime(reply_days)}</span>
                                         {trustScore >= 50 && <span className="badge badge-green">❤️ Candidate Friendly</span>}
                                     </div>
                                     {/* Row 4: Description */}
@@ -190,7 +193,7 @@ export default function CompanyProfile() {
                             <hr className="profile-divider" />
                             <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
                                 {trustScore >= 80 && <span className="badge badge-amber">🏅 Transparent</span>}
-                                {trustScore >= 60 && <span className="badge badge-cyan">⚡ Fast</span>}
+                                {fastReplies && <span className="badge badge-cyan">⚡ Fast</span>}
                                 {trustScore >= 70 && <span className="badge badge-green">✅ Trusted</span>}
                                 {trustScore >= 50 && <span className="badge badge-green">❤️ Friendly</span>}
                             </div>

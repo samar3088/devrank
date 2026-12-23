@@ -121,7 +121,8 @@ class ScoreService
      */
     public function applicationBreachRate(User $company): ?float
     {
-        $jobIds = $company->jobListings()->pluck('id');
+        // Deleted jobs count too, so deleting one never changes a company's record.
+        $jobIds = $company->jobListings()->withTrashed()->pluck('id');
         if ($jobIds->isEmpty()) {
             return null;
         }
@@ -134,12 +135,7 @@ class ScoreService
             return null;
         }
 
-        $cutoff = now()->subDays((int) config('devrank.sla.response_days', 14));
-        $breached = (clone $base)
-            ->where('status', 'applied')
-            ->whereNull('responded_at')
-            ->where('created_at', '<=', $cutoff)
-            ->count();
+        $breached = (clone $base)->overdue()->count();
 
         return $breached / $total;
     }

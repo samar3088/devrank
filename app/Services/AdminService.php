@@ -38,8 +38,7 @@ class AdminService
         return User::role('candidate')
             ->select(['id', 'name', 'email', 'location', 'total_rank_score', 'is_active', 'created_at'])
             ->when($request->search, fn ($q) =>
-                $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('email', 'like', "%{$request->search}%")
+                $q->whereAny(['name', 'email'], 'like', "%{$request->search}%")
             )
             ->when($request->status, fn ($q) =>
                 $request->status === 'active'
@@ -57,9 +56,7 @@ class AdminService
         return User::role('company')
             ->select(['id', 'name', 'email', 'company_name', 'industry', 'is_active', 'created_at'])
             ->when($request->search, fn ($q) =>
-                $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('company_name', 'like', "%{$request->search}%")
-                  ->orWhere('email', 'like', "%{$request->search}%")
+                $q->whereAny(['name', 'company_name', 'email'], 'like', "%{$request->search}%")
             )
             ->when($request->status, fn ($q) =>
                 $request->status === 'active'

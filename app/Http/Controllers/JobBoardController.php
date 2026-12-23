@@ -55,7 +55,7 @@ class JobBoardController extends Controller
      */
     public function show(string $slug, CandidateDocumentService $documents)
     {
-        $job = $this->jobService->getPublicJob($slug);
+        $job = $this->jobService->getPublicJob($slug, auth()->id());
         $job->increment('views_count');
 
         $hasApplied = false;
@@ -84,6 +84,7 @@ class JobBoardController extends Controller
 
         return Inertia::render('JobBoard/Show', [
             'job' => $job,
+            'reply_days' => $this->jobService->replyDays($job->user_id),
             'hasApplied' => $hasApplied,
             'canApply' => $canApply,
             'isSaved' => $isSaved,

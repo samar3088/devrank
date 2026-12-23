@@ -202,6 +202,7 @@ export default function CreateJob() {
                                 <label className="form-label">Minimum Salary</label>
                                 <input
                                     type="number"
+                                    required min="1" step="1"
                                     className="form-input"
                                     placeholder="e.g. 1800000"
                                     value={form.data.salary_min}
@@ -213,6 +214,7 @@ export default function CreateJob() {
                                 <label className="form-label">Maximum Salary</label>
                                 <input
                                     type="number"
+                                    required min="1" step="1"
                                     className="form-input"
                                     placeholder="e.g. 2400000"
                                     value={form.data.salary_max}
