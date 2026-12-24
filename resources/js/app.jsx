@@ -1,6 +1,9 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { initReveal, scanReveal } from './lib/reveal';
+import { warmPages } from './lib/warmPages';
+
+const pages = import.meta.glob('./Pages/**/*.jsx');
 
 createInertiaApp({
     title: (title) => title ? `${title} — DevRank` : 'DevRank',
@@ -8,7 +11,6 @@ createInertiaApp({
     // (no `eager`), so the initial bundle only carries the shell + first page.
     // Inertia caches resolved components, so back/forward is instant.
     resolve: name => {
-        const pages = import.meta.glob('./Pages/**/*.jsx');
         const importPage = pages[`./Pages/${name}.jsx`];
         if (!importPage) {
             console.error(`Page not found: ./Pages/${name}.jsx`);
@@ -32,6 +34,15 @@ function rearmReveals() {
 }
 router.on('finish', rearmReveals);
 router.on('navigate', rearmReveals);
+
+// Once a page is up, fetch the code of the others; again after signing in, when the role changes.
+let warmedFor = null;
+router.on('navigate', (event) => {
+    const roles = event.detail.page.props.auth?.user?.roles ?? [];
+    if (!import.meta.env.PROD || navigator.connection?.saveData || warmedFor === roles.join()) return;
+    warmedFor = roles.join();
+    setTimeout(() => warmPages(pages, roles), 1000);
+});
 if (typeof window !== 'undefined') {
     // Belt-and-suspenders: after a back/forward restore the DOM swap may land a
     // tick later, so scan on the next frame and once more shortly after.

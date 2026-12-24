@@ -53,10 +53,10 @@ export default function Register({ status }) {
             <div className="auth-split">
                 {/* ── Left Panel ──────────────────────────────── */}
                 <div className="auth-left">
-                    <a href="/" className="auth-logo" style={{ textDecoration: 'none' }}>
+                    <Link href="/" className="auth-logo" style={{ textDecoration: 'none' }}>
                         <span className="auth-logo-mark">DR</span>
                         <span className="auth-logo-text">Dev<span>Rank</span></span>
-                    </a>
+                    </Link>
 
                     <div className="auth-left-content auth-pitch">
                         <h2>The Platform Where Knowledge Gets You Hired</h2>

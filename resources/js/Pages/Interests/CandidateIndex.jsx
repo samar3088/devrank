@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, Link } from '@inertiajs/react';
 import MainLayout from '@/Layouts/MainLayout';
 import LoadingButton from '@/Components/LoadingButton';
 import CountUp from '@/Components/CountUp';
@@ -114,12 +114,12 @@ function RequestCard({ request }) {
                     </>
                 )}
                 {request.status === 'accepted' && (
-                    <a
+                    <Link
                         href={`/company/${company?.id}`}
                         className="btn btn-ghost btn-sm"
                     >
                         View Company →
-                    </a>
+                    </Link>
                 )}
             </div>
         </div>

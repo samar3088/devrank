@@ -359,3 +359,76 @@ test('The edit page tells how to open an expired job again', async () => {
     assert.match(await page({ status: 'paused' }, true), /another 30 days/);
     assert.doesNotMatch(await page({}, false), /value="expired"|another 30 days/);
 });
+
+test('Speed: a notice opens its page without waiting for "read" to be saved', async () => {
+    const visits = globalThis.visits = [];
+    const { openNotice } = await load('lib/notices.js', { '@inertiajs/react': `export const router = { visit: u => globalThis.visits.push(u) };` });
+    const sent = [];
+    globalThis.document = { cookie: '' };
+    globalThis.fetch = (url, options) => { sent.push([url, options]); return new Promise(() => {}); }; // never answers
+    try {
+        openNotice({ id: 7, read_at: null, url: '/my-applications' });
+        assert.deepEqual(visits, ['/my-applications']);
+        assert.equal(sent[0][0], '/notifications/7/read');
+        assert.equal(sent[0][1].method, 'POST');
+        assert.equal(sent[0][1].keepalive, true); // survives the page change
+        openNotice({ id: 8, read_at: '2026-01-01', url: '/hires' });
+        assert.equal(sent.length, 1);
+    } finally { delete globalThis.document; delete globalThis.fetch; delete globalThis.visits; }
+});
+
+test('Speed: opening a page asks for the notices once, not twice', async () => {
+    let asked = 0;
+    const on = {};
+    globalThis.on = (event, f) => { on[event] = f; return () => {}; };
+    const { run } = await load('../../tests/js/bell-harness.js', {
+        react: FAKE_REACT + 'export const useCallback = f => cells[next(() => f)];', 'react/jsx-runtime': `export { jsx, jsxs } from 'react';`,
+        '@inertiajs/react': `export const usePage = () => ({ props: { auth: { user: { id: 1, verified: true } } } }); export const router = { on: (e, f) => globalThis.on(e, f) }; export const Link = () => null;`,
+        '@/lib/echo': `export const getEcho = () => null;`,
+    });
+    const interval = globalThis.setInterval;
+    globalThis.setInterval = () => 0;
+    globalThis.document = { cookie: '', addEventListener() {}, removeEventListener() {} };
+    globalThis.fetch = () => { asked++; return new Promise(() => {}); };
+    try {
+        run();
+        on.finish(); // the visit that opened this page
+        assert.equal(asked, 1);
+        on.start?.(); on.finish(); // "Mark all read" on this page: ask again, even while the first request runs
+        assert.equal(asked, 2);
+    } finally { globalThis.setInterval = interval; delete globalThis.document; delete globalThis.fetch; delete globalThis.on; }
+});
+
+test('Speed: the code of the other pages is fetched in the background, only what this person can open', async () => {
+    const { warmPages } = await load('lib/warmPages.js');
+    const run = async (roles, broken) => {
+        const got = [];
+        const page = n => [`./Pages/${n}.jsx`, async () => { got.push(n); if (n === broken) throw new Error('offline'); }];
+        await warmPages(Object.fromEntries(['Admin/Users', 'Admin/Analytics', 'Company/Talent', 'Dashboard/CandidateDashboard', 'Forum/Index'].map(page)), roles);
+        return got;
+    };
+    assert.deepEqual(await run([]), ['Dashboard/CandidateDashboard', 'Forum/Index']);
+    assert.deepEqual(await run(['company']), ['Company/Talent', 'Dashboard/CandidateDashboard', 'Forum/Index']);
+    assert.deepEqual(await run(['sub_admin']), ['Admin/Users', 'Dashboard/CandidateDashboard', 'Forum/Index']); // the charts stay out
+    assert.deepEqual(await run(['company'], 'Company/Talent'), ['Company/Talent']); // offline: stop asking
+});
+
+test('Speed: a long list appears within a quarter of a second, however many rows it has', async () => {
+    const { scanReveal } = await load('lib/reveal.js');
+    const kids = Array.from({ length: 20 }, () => { const s = {}; return { s, style: { getPropertyValue: k => s[k], setProperty: (k, v) => { s[k] = v; } }, classList: { add() {} } }; });
+    const list = { dataset: { revealStagger: '80' }, querySelectorAll: () => kids };
+    globalThis.document = { querySelectorAll: q => q === '[data-reveal-stagger]' ? [list] : [] };
+    try {
+        scanReveal();
+        assert.equal(kids[1].s['--reveal-delay'], '80ms');
+        assert.equal(kids[19].s['--reveal-delay'], '240ms');
+    } finally { delete globalThis.document; }
+});
+
+test('Speed: links inside the site do not load the whole site again', () => {
+    const plain = readdirSync(JS, { recursive: true }).filter(f => f.endsWith('.jsx')).flatMap(f =>
+        (readFileSync(JS + f, 'utf8').match(/<a\b[^>]*?href=(?:"\/|\{`\/)[^>]*>/g) ?? [])
+            .filter(tag => !/target="_blank"|\/documents\/|\/resume|data-export|auth\/github/.test(tag))
+            .map(tag => `${f}: ${tag}`));
+    assert.deepEqual(plain, []);
+});

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { router, usePage } from '@inertiajs/react';
+import { router, usePage, Link } from '@inertiajs/react';
 import { getEcho } from '@/lib/echo';
 import { csrfHeaders } from '@/lib/csrf';
+import { openNotice } from '@/lib/notices';
 
 function timeAgo(iso) {
     const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
@@ -52,8 +53,11 @@ export default function NotificationBell() {
         const id = setInterval(() => {
             if (document.visibilityState === 'visible') fetchFeed();
         }, POLL_MS);
-        const off = router.on('finish', () => fetchFeed());
-        return () => { clearInterval(id); off(); };
+        // The visit that opened this page ends after the fetch above: only later visits count.
+        let later = false;
+        const offStart = router.on('start', () => { later = true; });
+        const offFinish = router.on('finish', () => { if (later) fetchFeed(); });
+        return () => { clearInterval(id); offStart(); offFinish(); };
     }, [fetchFeed, canPoll]);
 
     // Real-time push (Reverb) — additive to polling. No-op if Reverb isn't
@@ -91,14 +95,13 @@ export default function NotificationBell() {
         } catch { /* ignore */ }
     }
 
-    async function openItem(n) {
+    function openItem(n) {
         if (!n.read_at) {
             setItems(prev => prev.map(x => x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x));
             setUnread(u => Math.max(0, u - 1));
-            await post(`/notifications/${n.id}/read`);
         }
         setOpen(false);
-        if (n.url) router.visit(n.url);
+        openNotice(n);
     }
 
     async function markAll() {
@@ -149,9 +152,9 @@ export default function NotificationBell() {
                         )}
                     </div>
 
-                    <a href="/notifications" className="notif-foot" onClick={() => setOpen(false)}>
+                    <Link href="/notifications" className="notif-foot" onClick={() => setOpen(false)}>
                         See all notifications
-                    </a>
+                    </Link>
                 </div>
             )}
         </div>

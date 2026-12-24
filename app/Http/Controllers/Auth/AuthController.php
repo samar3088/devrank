@@ -83,7 +83,10 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         // Back to the page they were trying to open (e.g. an email-verify link).
-        return redirect()->intended('/dashboard');
+        // Admins go straight to their own dashboard: /dashboard would only redirect them there.
+        $isAdmin = $request->user()->hasRole(['super_admin', 'sub_admin']);
+
+        return redirect()->intended($isAdmin ? '/admin/dashboard' : '/dashboard');
     }
 
     /**

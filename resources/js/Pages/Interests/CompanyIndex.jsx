@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import MainLayout from '@/Layouts/MainLayout';
 import CountUp from '@/Components/CountUp';
 
@@ -17,9 +18,9 @@ export default function CompanyIndex({ requests, sent_month, monthly_limit, rema
                             Track candidates you've reached out to this month.
                         </p>
                     </div>
-                    <a href="/leaderboard" className="btn btn-primary btn-sm">
+                    <Link href="/leaderboard" className="btn btn-primary btn-sm">
                         Browse Candidates →
-                    </a>
+                    </Link>
                 </div>
 
                 {/* Monthly Quota */}
@@ -85,9 +86,9 @@ function SentCard({ request }) {
                 {request.status}
             </span>
             {request.status === 'accepted' ? (
-                <a href={`/candidate/${candidate?.id}`} className="btn btn-primary btn-sm">
+                <Link href={`/candidate/${candidate?.id}`} className="btn btn-primary btn-sm">
                     Full Profile →
-                </a>
+                </Link>
             ) : (
                 <span style={{ fontSize: 12, color: 'var(--text3)', minWidth: 80, textAlign: 'right' }}>
                     {formatRelative(request.created_at)}
@@ -105,9 +106,9 @@ function EmptyState() {
             </svg>
             <h3>No interests sent yet.</h3>
             <p>Browse the leaderboard and send interest requests to top candidates.</p>
-            <a href="/leaderboard" className="btn btn-primary" style={{ marginTop: 16 }}>
+            <Link href="/leaderboard" className="btn btn-primary" style={{ marginTop: 16 }}>
                 Browse Leaderboard
-            </a>
+            </Link>
         </div>
     );
 }

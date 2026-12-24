@@ -1,6 +1,6 @@
 import { Head, usePage, router, Link } from '@inertiajs/react';
 import MainLayout from '@/Layouts/MainLayout';
-import { csrfHeaders } from '@/lib/csrf';
+import { openNotice } from '@/lib/notices';
 
 function timeAgo(iso) {
     const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
@@ -19,21 +19,10 @@ export default function NotificationsIndex() {
     const list = notifications?.data ?? [];
     const unreadCount = list.filter(n => !n.read_at).length;
 
-    async function post(url) {
-        try {
-            await fetch(url, {
-                method: 'POST',
-                headers: csrfHeaders(),
-                credentials: 'same-origin',
-            });
-        } catch { /* ignore */ }
-    }
-
-    async function open(n, e) {
+    function open(n, e) {
         e.preventDefault();
-        if (!n.read_at) await post(`/notifications/${n.id}/read`);
-        if (n.url) router.visit(n.url);
-        else router.reload({ only: ['notifications'] });
+        const saved = openNotice(n);
+        if (!n.url) saved.then(() => router.reload({ only: ['notifications'] }));
     }
 
     function markAll() {

@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
 import LoadingButton from '@/Components/LoadingButton';
@@ -83,7 +83,7 @@ export default function Account({ grievanceEmail, grievanceOfficer, grievancePho
                     Privacy questions or grievances? Contact our Grievance Officer, <strong>{grievanceOfficer}</strong>
                     {grievancePhone && <> at <a href={`tel:${grievancePhone}`} className="link-underline">{grievancePhone}</a></>}
                     {grievanceEmail && <> (<a href={`mailto:${grievanceEmail}`} className="link-underline">{grievanceEmail}</a>)</>}.
-                    See our <a href="/privacy" className="link-underline">Privacy Policy</a>.
+                    See our <Link href="/privacy" className="link-underline">Privacy Policy</Link>.
                 </p>
             </div>
         </MainLayout>

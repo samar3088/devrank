@@ -54,7 +54,7 @@ export function scanReveal() {
         const kids = parent.querySelectorAll(':scope > [data-reveal]');
         kids.forEach((kid, i) => {
             if (!kid.style.getPropertyValue('--reveal-delay')) {
-                kid.style.setProperty('--reveal-delay', `${i * step}ms`);
+                kid.style.setProperty('--reveal-delay', `${Math.min(i * step, 240)}ms`);
             }
         });
         parent.dataset.staggered = '1';
