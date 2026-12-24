@@ -146,6 +146,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/candidate/documents/{document}',    [\App\Http\Controllers\CandidateDocumentController::class, 'update'])->whereNumber('document')->name('candidate.documents.update');
         Route::delete('/candidate/documents/{document}', [\App\Http\Controllers\CandidateDocumentController::class, 'destroy'])->whereNumber('document')->name('candidate.documents.destroy');
         // Jobs
+        Route::get('/my-applications',    [\App\Http\Controllers\MyApplicationController::class, 'index'])->name('my-applications');
         Route::get('/saved-jobs',         [\App\Http\Controllers\SavedJobController::class, 'index'])->name('saved-jobs.index');
         Route::post('/jobs/{job}/save',   [\App\Http\Controllers\SavedJobController::class, 'store'])->whereNumber('job')->name('jobs.save');
         Route::delete('/jobs/{job}/save', [\App\Http\Controllers\SavedJobController::class, 'destroy'])->whereNumber('job')->name('jobs.unsave');

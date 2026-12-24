@@ -5,7 +5,7 @@ import LoadingButton from '@/Components/LoadingButton';
 import CountUp from '@/Components/CountUp';
 
 export default function EditJob() {
-    const { job, tags } = usePage().props;
+    const { job, tags, expiryDays, needsNewPeriod } = usePage().props;
     const [tagSearch, setTagSearch] = useState('');
 
     const form = useForm({
@@ -291,6 +291,7 @@ export default function EditJob() {
                                     value={form.data.status}
                                     onChange={e => form.setData('status', e.target.value)}
                                 >
+                                    {job.status === 'expired' && <option value="expired">Expired — no longer listed</option>}
                                     <option value="active">Active — visible to candidates</option>
                                     <option value="paused">Paused — hidden from listing</option>
                                     <option value="closed">Closed — no more applications</option>
@@ -299,6 +300,11 @@ export default function EditJob() {
                                     Pausing a job hides it from the public board without deleting it.
                                 </div>
                                 {form.errors.status && <span className="form-error">{form.errors.status}</span>}
+                                {needsNewPeriod && (
+                                    <div style={{ fontSize: 13, color: 'var(--champagne)', marginTop: 8 }}>
+                                        The end date of this job has passed. Set it to Active to open it for another {expiryDays} days. That uses one of your job posts for this month.
+                                    </div>
+                                )}
                                 {job.closed_for_silence_at && (
                                     <div style={{ fontSize: 13, color: 'var(--coral)', marginTop: 8 }}>
                                         Closed because applicants were left waiting.{' '}

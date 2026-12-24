@@ -119,6 +119,7 @@ export default function JobShow() {
                         {hasApplied ? (
                             <div style={{ background: 'var(--emerald-soft)', border: '1px solid var(--emerald-border)', color: 'var(--emerald)', padding: '12px', borderRadius: 'var(--r)', textAlign: 'center', fontWeight: 600, marginBottom: '10px' }}>
                                 ✅ You've already applied
+                                <Link href="/my-applications" style={{ display: 'block', marginTop: 4, fontSize: 13, color: 'inherit', textDecoration: 'underline' }}>See where it stands</Link>
                             </div>
                         ) : auth?.user && !auth.user.roles?.includes('company') ? (
                             <ApplyForm jobId={job.id} canApply={canApply} shareable={shareable} documents={documents} />

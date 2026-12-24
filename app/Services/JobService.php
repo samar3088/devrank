@@ -461,7 +461,7 @@ class JobService
                 type:  'application_status',
                 title: ucfirst($labels[$status]) . ' · ' . Str::limit((string) $job?->title, 50),
                 body:  Str::limit($companyName . ' ' . $labels[$status] . ' for ' . $job?->title . '.', 140),
-                url:   '/jobs/' . ($job?->slug ?? ''),
+                url:   '/my-applications',
                 icon:  $status === 'rejected' ? '📩' : '✅',
                 actorId: $job?->user_id,
             );

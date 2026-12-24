@@ -107,6 +107,8 @@ class JobController extends Controller
         return Inertia::render('Company/Jobs/Edit', [
             'job'  => $job,
             'tags' => $tags,
+            'expiryDays' => (int) config('devrank.jobs.expiry_days', 30),
+            'needsNewPeriod' => $job->status !== 'active' && $job->needsNewPeriod(),
         ]);
     }
 
@@ -132,7 +134,8 @@ class JobController extends Controller
             ...$this->salaryRules($request, $request->input('status') === 'active'),
             'salary_currency'  => ['nullable', 'alpha:ascii', 'size:3'],
             'salary_period'    => ['nullable', 'in:yearly,monthly,hourly'],
-            'status'           => ['required', 'in:active,paused,closed'],
+            // An expired job can be edited without opening it again.
+            'status'           => ['required', Rule::in(['active', 'paused', 'closed', ...($job->status === 'expired' ? ['expired'] : [])])],
             'tags'             => ['nullable', 'array', 'max:10'],
             'tags.*'           => ['integer', 'exists:tags,id'],
         ]);
@@ -141,7 +144,16 @@ class JobController extends Controller
             return back()->withErrors(['status' => 'Answer every waiting applicant first. Then you can set this job to Active again.']);
         }
 
+        // A new listing period counts as a job post, or old jobs would be a way around the monthly limit.
+        $newPeriod = $validated['status'] === 'active' && $job->status !== 'active' && $job->needsNewPeriod();
+        if ($newPeriod && ! $request->user()->canPostJob()) {
+            return back()->withErrors(['status' => 'You have used all your job posts for this month. You can open this job again next month.']);
+        }
+
         $this->jobService->updateJob($job, $validated);
+        if ($newPeriod) {
+            $request->user()->increment('monthly_job_posts');
+        }
         
         return redirect()->route('company.jobs.index')
             ->with('success', 'Job updated successfully.');

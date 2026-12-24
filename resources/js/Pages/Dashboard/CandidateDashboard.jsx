@@ -226,7 +226,7 @@ export default function CandidateDashboard() {
                                 <strong style={{ color: 'var(--violet-bright)' }}>{stats?.accepted_answers ?? 0}</strong>
                             </div>
                             <div className="demand-row">
-                                <span>Jobs applied</span>
+                                <Link href="/my-applications" style={{ color: 'inherit', textDecoration: 'underline' }}>Jobs applied</Link>
                                 <strong>{stats?.total_applications ?? 0}</strong>
                             </div>
                             <div className="demand-row">

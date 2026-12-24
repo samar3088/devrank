@@ -217,6 +217,12 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - **A closed job's page** opens only for people who applied.
 - **`User` counters, scores and dates** (`monthly_*`, `limits_reset_at`, `total_rank_score`…) are not fillable: `update()` skips them without an error. Use `forceFill([...])->save()` or `increment()`.
 
+## Own applications and reopening jobs (module 5, 24 Dec 2026)
+- **`/my-applications`** (`MyApplicationController`, `Candidate/Applications.jsx`): a candidate's applications with status and the company's rejection reason (sent only while the status is `rejected`; `company_notes` never). Status notices link there. The reason is in the data export and is erased with the account.
+- **Opening a job after its end date** starts a new listing period: `JobListing::needsNewPeriod()` plus the model's `updating` hook set new `expires_at` and `published_at`. For a company this counts as a job post of the month (`JobController::update`); for an admin it does not.
+- **An expired job can be edited and stay expired;** `expired` is accepted only for a job that already is.
+- **`toast()` returns nothing** on purpose: Inertia waits for what `onSuccess` returns and keeps the form locked meanwhile.
+
 ## After every module (Samar, 23 Dec 2026)
 Before a module is called done: remove proven dead code, check queries on a copy with thousands of rows (`EXPLAIN`, query count flat as rows grow), then run the whole test suite again. Unused files and packages are listed for Samar's pick first.
 

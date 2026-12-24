@@ -45,8 +45,9 @@ export function promptDialog(message, defaultValue = '', opts = {}) {
     return request({ kind: 'prompt', message, defaultValue, ...opts });
 }
 
+// Returns nothing: Inertia waits for what onSuccess returns, and the form would stay locked until the message is gone.
 export function toast(message, variant = 'success', opts = {}) {
-    return request({ kind: 'toast', message, variant, ...opts });
+    request({ kind: 'toast', message, variant, ...opts });
 }
 
 /**

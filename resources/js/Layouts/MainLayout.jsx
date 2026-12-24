@@ -184,6 +184,13 @@ export default function MainLayout({ children }) {
                                             )}
 
                                             {isCandidate && (
+                                                <Link href="/my-applications" className="nav-dropdown-item"
+                                                    onClick={() => setDropdownOpen(false)}>
+                                                    📄 My Applications
+                                                </Link>
+                                            )}
+
+                                            {isCandidate && (
                                                 <Link href="/saved-jobs" className="nav-dropdown-item"
                                                     onClick={() => setDropdownOpen(false)}>
                                                     🔖 Saved Jobs

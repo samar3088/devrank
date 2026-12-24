@@ -335,3 +335,27 @@ test('The salary is required when posting and editing a job', async () => {
     }
     assert.doesNotMatch(await html('Pages/Company/Jobs/Edit.jsx', { job: { ...JOB, status: 'closed' }, tags: [] }), /required=""[^>]*min="1"/);
 });
+
+test('A form is ready for the next change while its message still shows', async () => {
+    // Inertia waits for whatever onSuccess returns, so the message must not return a promise.
+    assert.equal((await load('lib/dialog.jsx')).toast('Limits saved'), undefined);
+});
+
+test('My applications shows where each one stands and why it ended', async () => {
+    const row = { id: 1, title: 'QA Test job', slug: 'qa-test-job', company: 'QA Test Ltd', status: 'applied', reason: null, applied_at: '2026-12-20T10:00:00Z', answered_at: null };
+    const page = rows => html('Pages/Candidate/Applications.jsx', { applications: { data: rows, last_page: 1 } });
+
+    assert.match(await page([row]), /href="\/jobs\/qa-test-job"[\s\S]*Waiting for an answer/);
+    const rejected = { ...row, status: 'rejected', reason: 'We need <b>more</b> experience.', answered_at: '2026-12-22T10:00:00Z' };
+    assert.match(await page([rejected]), /Not selected[\s\S]*Reason from the company[\s\S]*We need &lt;b&gt;more&lt;\/b&gt; experience\./);
+    assert.match(await page([{ ...rejected, reason: null }]), /No reason was recorded/);
+    assert.doesNotMatch(await page([{ ...row, slug: null }]), /href="\/jobs\//);
+    assert.match(await page([]), /No applications yet/);
+});
+
+test('The edit page tells how to open an expired job again', async () => {
+    const page = (job, needsNewPeriod) => html('Pages/Company/Jobs/Edit.jsx', { job: { ...JOB, ...job }, tags: [], expiryDays: 30, needsNewPeriod });
+    assert.match(await page({ status: 'expired' }, true), /<option value="expired" selected="">[\s\S]*Set it to Active to open it for another 30 days[\s\S]*one of your job posts/);
+    assert.match(await page({ status: 'paused' }, true), /another 30 days/);
+    assert.doesNotMatch(await page({}, false), /value="expired"|another 30 days/);
+});
