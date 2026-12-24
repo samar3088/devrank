@@ -227,6 +227,7 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - **The live server is about 280 ms away per request** (HTTP/1.1, about 550 ms more for a new connection). Every extra round trip is felt, so avoid redirects and requests that wait for each other.
 - **`app.blade.php` names the page's own script**, so it loads together with the app. `Vite::createAssetPathsUsing` keeps asset paths root-relative; another spelling is downloaded twice.
 - **`lib/warmPages.js`** fetches the code of the pages this role can open in the background, again after the role changes.
+- **`lib/openAhead.js`** asks for `/robots.txt` when the person moves, scrolls or types after a pause, because the server closes a connection after about 5 idle seconds. A `preconnect` link was tried and did not work reliably.
 - **Do not use Inertia's `prefetch`** on links: tried and removed. It reloads forms on phones, can overwrite session messages, and can show a signed-in page after logout.
 - **Built files are cached for good** by the rule in `public/.htaccess`.
 - **Open a notice with `openNotice()`** (`lib/notices.js`): it does not wait for "read" to be saved.

@@ -2,6 +2,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { initReveal, scanReveal } from './lib/reveal';
 import { warmPages } from './lib/warmPages';
+import { openAhead } from './lib/openAhead';
 
 const pages = import.meta.glob('./Pages/**/*.jsx');
 
@@ -44,6 +45,7 @@ router.on('navigate', (event) => {
     setTimeout(() => warmPages(pages, roles), 1000);
 });
 if (typeof window !== 'undefined') {
+    openAhead(router);
     // Belt-and-suspenders: after a back/forward restore the DOM swap may land a
     // tick later, so scan on the next frame and once more shortly after.
     window.addEventListener('popstate', () => {

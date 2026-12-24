@@ -432,3 +432,34 @@ test('Speed: links inside the site do not load the whole site again', () => {
             .map(tag => `${f}: ${tag}`));
     assert.deepEqual(plain, []);
 });
+
+test('Speed: the connection is opened again when the person does something after a pause', async () => {
+    const { openAhead } = await load('lib/openAhead.js');
+    const asked = [], on = {}, now = Date.now;
+    const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    let time = 100000, visitEnds;
+    Date.now = () => time;
+    globalThis.fetch = (url, o) => { asked.push([url, o.method, o.cache]); return Promise.reject(new Error('offline')); }; // must not surface
+    globalThis.window = { addEventListener(e, f, o) { assert.equal(o.passive, true); on[e] = f; } };
+    try {
+        openAhead({ on: (e, f) => { assert.equal(e, 'finish'); visitEnds = f; } });
+        on.pointermove({});
+        assert.equal(asked.length, 0); // the page has only just opened
+        for (const e of ['pointermove', 'scroll', 'keydown']) { time += 4500; on[e]({ key: 'a' }); on[e]({ key: 'a' }); }
+        assert.equal(asked.length, 3); // once for each pause
+        assert.deepEqual(asked[0], ['/robots.txt', 'HEAD', 'no-store']); // a small file: no page, no session
+        time += 4000; visitEnds(); time += 4000; on.scroll({});
+        assert.equal(asked.length, 3); // a visit has just used the connection
+        time += 4500; on.keydown({ key: 'Enter' }); on.keydown({ key: ' ' });
+        assert.deepEqual([asked.length, on.pointerdown], [3, undefined]); // the action itself: asking now would only hold it up
+        for (let i = 0; i < 50; i++) { time += 4500; on.scroll({}); }
+        assert.equal(asked.length, 23); // a long read or a long post does not ask for ever
+        visitEnds(); time += 4500; on.scroll({});
+        assert.equal(asked.length, 24); // it starts again after the next visit
+        on.scroll = undefined;
+        Object.defineProperty(globalThis, 'navigator', { value: { connection: { saveData: true } }, configurable: true });
+        openAhead({ on() {} });
+        assert.equal(on.scroll, undefined); // data saver is on
+        await new Promise(r => setImmediate(r));
+    } finally { Date.now = now; delete globalThis.window; delete globalThis.fetch; delete globalThis.navigator; if (browser) Object.defineProperty(globalThis, 'navigator', browser); }
+});
