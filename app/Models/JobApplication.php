@@ -18,7 +18,6 @@ class JobApplication extends Model
         'shared_fields',
         'status',
         'rejection_reason',
-        'company_notes',
         'responded_at',
     ];
 
@@ -40,6 +39,18 @@ class JobApplication extends Model
     public function scopeOverdue($query)
     {
         return $query->awaitingReply()->where('created_at', '<=', now()->subDays((int) config('devrank.sla.response_days', 14)));
+    }
+
+    /** Marked as hired, and the candidate has not said otherwise. */
+    public function isHired(): bool
+    {
+        return $this->status === 'hired' || in_array($this->hireOutcome?->status, ['pending', 'verified'], true);
+    }
+
+    /** The candidate can still step back: nothing has been decided yet. */
+    public function canBeWithdrawn(): bool
+    {
+        return ! in_array($this->status, ['rejected', 'withdrawn'], true) && ! $this->isHired();
     }
 
     public function jobListing()

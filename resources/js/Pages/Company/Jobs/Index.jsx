@@ -91,6 +91,7 @@ export default function JobsIndex() {
                     <input
                         type="text"
                         className="form-input"
+                        aria-label="Search your jobs by title"
                         placeholder="Search jobs by title..."
                         value={search}
                         onChange={e => setSearch(e.target.value)}
@@ -98,7 +99,7 @@ export default function JobsIndex() {
                     />
                 </form>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {['all', 'active', 'draft', 'expired', 'closed'].map(status => (
+                    {['all', 'active', 'paused', 'expired', 'closed'].map(status => (
                         <button
                             key={status}
                             onClick={() => handleStatusFilter(status)}

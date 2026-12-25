@@ -134,9 +134,8 @@ class MatchService
 
         // Bound the working set (most recent active jobs) so scoring stays cheap
         // on the candidate dashboard even as the board grows.
-        $jobs = JobListing::with(['tags:id,name,slug', 'company:id,name,company_name,trust_score'])
-            ->where('status', 'active')
-            ->where('expires_at', '>', now())
+        $jobs = JobListing::active()
+            ->with(['tags:id,name,slug', 'company:id,name,company_name,trust_score'])
             ->latest('published_at')
             ->limit(200)
             ->get();

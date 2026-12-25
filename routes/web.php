@@ -129,6 +129,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/hires',                         [\App\Http\Controllers\HireController::class, 'index'])->name('hires.index');
         Route::post('/hires/{hireOutcome}/confirm',  [\App\Http\Controllers\HireController::class, 'confirm'])->name('hires.confirm');
         Route::post('/hires/{hireOutcome}/decline',  [\App\Http\Controllers\HireController::class, 'decline'])->name('hires.decline');
+        Route::put('/hires/{hireOutcome}/sharing',   [\App\Http\Controllers\HireController::class, 'sharing'])->name('hires.sharing');
         // Forum (throttled to blunt spam/flooding)
         Route::post('/forum',                        [ForumController::class, 'store'])->middleware('throttle:20,1')->name('forum.store');
         Route::post('/forum/upload-image',           [ForumController::class, 'uploadImage'])->middleware('throttle:30,1')->name('forum.upload-image');
@@ -147,6 +148,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/candidate/documents/{document}', [\App\Http\Controllers\CandidateDocumentController::class, 'destroy'])->whereNumber('document')->name('candidate.documents.destroy');
         // Jobs
         Route::get('/my-applications',    [\App\Http\Controllers\MyApplicationController::class, 'index'])->name('my-applications');
+        Route::post('/my-applications/{application}/withdraw', [\App\Http\Controllers\MyApplicationController::class, 'withdraw'])->name('my-applications.withdraw');
         Route::get('/saved-jobs',         [\App\Http\Controllers\SavedJobController::class, 'index'])->name('saved-jobs.index');
         Route::post('/jobs/{job}/save',   [\App\Http\Controllers\SavedJobController::class, 'store'])->whereNumber('job')->name('jobs.save');
         Route::delete('/jobs/{job}/save', [\App\Http\Controllers\SavedJobController::class, 'destroy'])->whereNumber('job')->name('jobs.unsave');

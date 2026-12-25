@@ -36,7 +36,9 @@ class HireController extends Controller
             'share_salary' => ['nullable', 'boolean'],
         ]);
 
-        $this->hireService->confirm($hireOutcome, (bool) ($validated['share_salary'] ?? false));
+        if (! $this->hireService->confirm($hireOutcome, (bool) ($validated['share_salary'] ?? false))) {
+            return $this->alreadyAnswered();
+        }
 
         return back()->with('success', 'Hire confirmed — congratulations! 🎉');
     }
@@ -50,9 +52,30 @@ class HireController extends Controller
             abort(403);
         }
 
-        $this->hireService->decline($hireOutcome);
+        if (! $this->hireService->decline($hireOutcome)) {
+            return $this->alreadyAnswered();
+        }
 
         return back()->with('success', 'Thanks — we\'ve let the company know.');
+    }
+
+    private function alreadyAnswered()
+    {
+        return back()->withErrors(['hire' => 'You have already answered this one.']);
+    }
+
+    /** Sharing a salary can be stopped, or started, at any time after confirming. */
+    public function sharing(Request $request, HireOutcome $hireOutcome)
+    {
+        abort_unless($hireOutcome->candidate_id === Auth::id(), 403);
+        $share = $request->validate(['share_salary' => ['required', 'boolean']])['share_salary'];
+
+        if ($hireOutcome->status !== 'verified') {
+            return back()->withErrors(['hire' => 'Only a confirmed hire can be shared.']);
+        }
+        $hireOutcome->update(['salary_shared' => (bool) $share]);
+
+        return back()->with('success', $share ? 'Your salary now counts in the salary figures.' : 'Your salary no longer counts in the salary figures.');
     }
 
     /**

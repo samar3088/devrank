@@ -12,7 +12,7 @@ class SavedJobController extends Controller
     public function index(Request $request)
     {
         $jobs = $request->user()->savedJobs()
-            ->with('company:id,name,company_name')
+            ->with('company:id,name,company_name,is_active')
             ->orderByPivot('id', 'desc')
             ->paginate(15)
             ->through(fn (JobListing $job) => [
@@ -22,7 +22,7 @@ class SavedJobController extends Controller
                 'company'   => $job->company?->company_name ?? $job->company?->name,
                 'location'  => $job->location ?: $job->work_mode,
                 'job_type'  => $job->job_type,
-                'open'      => $job->status === 'active' && ! $job->isExpired(),
+                'open'      => $job->isOpen(),
                 'saved_at'  => $job->pivot->created_at->toIso8601String(),
             ]);
 

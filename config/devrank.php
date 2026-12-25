@@ -24,10 +24,12 @@ return [
 
     // Verified hire outcomes + salary transparency (#11).
     'hires' => [
-        // k-anonymity floor: a salary aggregate (overall / by-role / by-level)
-        // is only published once at least this many candidates have opted into
-        // sharing within that bucket, so no individual figure can be inferred.
-        'min_sample' => (int) env('DEVRANK_SALARY_MIN_SAMPLE', 3),
+        // A salary figure (overall, by role, by level) is published only once this
+        // many people share theirs in that group. Never below 5: with 3 people the
+        // median and the range together give away every single salary.
+        'min_sample' => max(5, (int) env('DEVRANK_SALARY_MIN_SAMPLE', 5)),
+        // The 25th to 75th range needs a larger group than the median.
+        'range_sample' => 10,
     ],
 
     // Company response SLA (feeds trust_score, enforces hiring conduct).

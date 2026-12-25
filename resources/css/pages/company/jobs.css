@@ -160,7 +160,7 @@
     border: 1px solid rgba(52, 235, 160, .2);
 }
 
-.status-draft {
+.status-paused {
     background: var(--surface2);
     color: var(--text3);
     border: 1px solid var(--border);

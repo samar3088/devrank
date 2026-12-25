@@ -16,7 +16,7 @@ const STUBS = {
         export const Head = () => null;
         export const Link = ({ children, preserveScroll, method, as, ...p }) => h('a', p, children);
         export const usePage = () => ({ props: globalThis.pageProps, url: '/' });
-        export const useForm = data => ({ data: { ...data, ...globalThis.formData }, errors: {}, processing: false, setData() {}, post() {}, put() {}, reset() {} });
+        export const useForm = data => ({ data: { ...data, ...globalThis.formData }, errors: globalThis.formErrors ?? {}, processing: false, setData() {}, post() {}, put() {}, reset() {} });
         export const router = {};`,
     '@/Layouts/MainLayout': `export default ({ children }) => children;`,
     '@/Layouts/CompanyLayout': `export default ({ children }) => children;`,
@@ -321,10 +321,10 @@ test('A company sees why its job was closed and what to do', async () => {
 
 test('An applicant opening a closed job reads that it is closed', async () => {
     const props = { auth: CANDIDATE, hasApplied: true, shareable: {}, documents: { resumes: [], letters: [] } };
-    const closed = await html('Pages/JobBoard/Show.jsx', { ...props, job: { ...JOB, status: 'closed' } });
+    const closed = await html('Pages/JobBoard/Show.jsx', { ...props, isOpen: false, job: { ...JOB, status: 'closed' } });
     assert.match(closed, /no longer open/);
     assert.doesNotMatch(closed, /days left|Save Job/);
-    assert.doesNotMatch(await html('Pages/JobBoard/Show.jsx', { ...props, job: JOB }), /no longer open/);
+    assert.doesNotMatch(await html('Pages/JobBoard/Show.jsx', { ...props, isOpen: true, job: JOB }), /no longer open/);
 });
 
 test('The salary is required when posting and editing a job', async () => {
@@ -462,4 +462,125 @@ test('Speed: the connection is opened again when the person does something after
         assert.equal(on.scroll, undefined); // data saver is on
         await new Promise(r => setImmediate(r));
     } finally { Date.now = now; delete globalThis.window; delete globalThis.fetch; delete globalThis.navigator; if (browser) Object.defineProperty(globalThis, 'navigator', browser); }
+});
+
+/** Fields a screen reader would announce without a name. */
+const unnamed = page => (page.match(/<(input|select|textarea)\b[^>]*>/g) ?? []).filter(tag =>
+    !/type="(hidden|file|checkbox)"|aria-label="[^"]+"/.test(tag) && !page.includes(`for="${tag.match(/ id="([^"]+)"/)?.[1]}"`));
+
+const JOB_FORMS = [['Pages/Company/Jobs/Create.jsx', { tags: [], monthlyPostsRemaining: 5 }], ['Pages/Company/Jobs/Edit.jsx', { job: JOB, tags: [] }]];
+
+test('Jobs: posting and editing offer the same choices, and every field has a name', async () => {
+    const choices = [];
+    for (const [file, props] of JOB_FORMS) {
+        const page = await html(file, props);
+        assert.deepEqual(unnamed(page), [], file);
+        assert.match(page, /Minimum 50 characters/);
+        choices.push([...page.matchAll(/<option value="([^"]*)"/g)].map(m => m[1]).filter(v => !['paused', 'closed', 'active'].includes(v)));
+    }
+    assert.deepEqual(choices[0], choices[1]);
+    for (const value of ['principal', 'manager', 'USD', 'hourly']) assert.ok(choices[0].includes(value), value);
+});
+
+test('Jobs: a refused job form says why, whatever the reason', async () => {
+    const reasons = ['title', 'description', 'requirements', 'benefits', 'job_type', 'work_mode', 'location', 'experience_level', 'experience_range',
+        'salary_min', 'salary_max', 'salary_currency', 'salary_period', 'tags', 'tags.3', 'limit'];
+    globalThis.formErrors = Object.fromEntries(reasons.map(r => [r, `QA wrong ${r}.`]));
+    try {
+        for (const [file, props] of JOB_FORMS) {
+            const page = await html(file, props);
+            for (const reason of reasons) assert.ok(page.includes(`QA wrong ${reason}.`), `${file}: ${reason}`);
+        }
+    } finally { delete globalThis.formErrors; }
+});
+
+test('Jobs: a skill that is no longer offered does not block saving the job', async () => {
+    const page = await html('Pages/Company/Jobs/Edit.jsx', { job: { ...JOB, tags: [{ id: 5, name: 'Kept' }, { id: 6, name: 'Gone' }] }, tags: [{ id: 5, name: 'Kept' }] });
+    assert.match(page, />1 \/ 10|1<!-- --> \/ 10/);
+});
+
+test('Jobs: the board offers every skill and level, and shows the real trust score', async () => {
+    const tags = Array.from({ length: 45 }, (_, i) => ({ id: i + 1, name: `Skill ${i + 1}` }));
+    const board = score => html('Pages/JobBoard/Index.jsx', {
+        jobs: { data: [{ ...JOB, company: { company_name: 'QA', trust_score: score } }], total: 1, last_page: 1 }, tags, filters: { tag: 40 }, savedJobIds: [],
+    });
+    const page = await board(0);
+    assert.match(page, /<option value="45">Skill 45<\/option>/);
+    assert.match(page, /<option value="40" selected="">/);
+    assert.match(page, />Principal</);
+    assert.match(page, />Manager</);
+    assert.deepEqual(unnamed(page), []);
+    assert.doesNotMatch(page, /★|—\/100/);
+    assert.match(page, /0(<!-- -->)?\/100/);
+    assert.match(await board(80), /★★★★/);
+});
+
+test('Jobs: the company list has a tab for paused jobs and none for drafts', async () => {
+    const page = await html('Pages/Company/Jobs/Index.jsx', { jobs: { data: [], links: [], last_page: 1, total: 0 }, filters: { status: 'all' } });
+    assert.match(page, />Paused</);
+    assert.doesNotMatch(page, />Draft</);
+    assert.deepEqual(unnamed(page), []);
+});
+
+test('Jobs: the job page keeps paragraphs and tells each visitor what applies to them', async () => {
+    const show = props => html('Pages/JobBoard/Show.jsx', { job: { ...JOB, description: 'One.\n\nTwo.' }, isOpen: true, applyLimit: 7, canApply: true, ...props });
+    const page = await show({ auth: CANDIDATE });
+    assert.match(page, /white-space:pre-line[^>]*>One\.\n\nTwo\./);
+    assert.match(page, /Apply Now/);
+    assert.match(await show({ auth: CANDIDATE, canApply: false }), /all 7 applications/);
+    const admin = await show({ auth: { user: { id: 1, roles: ['super_admin'] } }, canApply: false });
+    assert.match(admin, /Only candidates can apply/);
+    assert.doesNotMatch(admin, /applications for this month/);
+    const closed = await show({ auth: CANDIDATE, hasApplied: true, isOpen: false, job: { ...JOB, company: null } });
+    assert.match(closed, /no longer open/);
+    assert.match(closed, /Closed account/);
+    assert.doesNotMatch(closed, /days left|Save Job/);
+});
+
+test('Jobs: a hired, withdrawn or closed-account applicant has no controls', async () => {
+    const row = a => html('Pages/Company/Jobs/Applicants.jsx', {
+        job: { ...JOB, salary_currency: 'USD' }, statuses: ['applied', 'rejected'], slaDays: 14, closeDays: 21, slaOverdue: 0, awaitingCount: 0,
+        applicants: { data: [{ id: 1, status: 'applied', applied_at: 'today', candidate: { id: 9, name: 'QA Person', initials: 'QP' }, ...a }], total: 1, links: [] },
+    });
+    assert.match(await row({}), /Mark hired/);
+    assert.deepEqual(unnamed(await row({})), []);
+    assert.doesNotMatch(await row({ status: 'rejected' }), /Mark hired/);
+    const gone = await row({ candidate: null });
+    assert.match(gone, /Closed account/);
+    assert.doesNotMatch(gone, /candidate\/undefined|<select|Mark hired/);
+    for (const a of [{ status: 'hired', hire: { status: 'pending' } }, { status: 'withdrawn' }]) assert.doesNotMatch(await row(a), /<select|Confirm rejection/);
+});
+
+test('Jobs: salary figures read in lakhs, and the range appears only when there is one', async () => {
+    const group = { count: 5, median: 2550000, p25: null, p75: null, label: 'Mid' };
+    const page = overall => html('Pages/Salaries/Index.jsx', { data: { available: true, currency: 'INR', min_sample: 5, range_sample: 10, shared_count: 5, verified_count: 9, overall, by_level: [overall], by_role: [] } });
+    const few = await page(group);
+    assert.match(few, /₹25\.5 lakh/);
+    assert.match(few, /10 people/);
+    assert.doesNotMatch(few, /₹0|null|₹3M/);
+    assert.match(await page({ ...group, count: 10, p25: 1950000, p75: 12050000 }), /₹19\.5 lakh – ₹1\.21 crore/);
+});
+
+test('Jobs: sharing a salary can be stopped where it was started, with an honest promise', async () => {
+    const hire = { id: 1, company: 'QA', company_id: 2, role_title: 'QA', status: 'verified', offered_salary: 1500000, salary_currency: 'INR', salary_period: 'yearly', salary_shared: true };
+    const page = h => html('Pages/Hires/Index.jsx', { hires: [{ ...hire, ...h }] });
+    assert.match(await page({}), /type="checkbox"[^>]*checked=""/);
+    const off = await page({ salary_shared: false });
+    assert.match(off, /type="checkbox"/);
+    assert.doesNotMatch(off, /checked=""|be identified/);
+    assert.doesNotMatch(await page({ status: 'declined' }), /type="checkbox"/);
+    const privacy = readFileSync(JS + 'Pages/Legal/Privacy.jsx', 'utf8');
+    assert.match(privacy, /stop sharing at any time/);
+    // The middle of five salaries is one of the five, so nothing may promise otherwise.
+    assert.doesNotMatch(privacy + readFileSync(JS + 'Pages/Salaries/Index.jsx', 'utf8'), /never your own\s+figure|never one person|can be\s+worked out/);
+});
+
+test('Jobs: a candidate can withdraw only what is still undecided', async () => {
+    const page = can_withdraw => html('Pages/Candidate/Applications.jsx', { applications: { data: [{ id: 1, title: 'QA', slug: 'qa', status: 'applied', applied_at: '2026-12-01', can_withdraw }], last_page: 1 } });
+    assert.match(await page(true), /Withdraw/);
+    assert.doesNotMatch(await page(false), /Withdraw/);
+});
+
+test('Jobs: styles nobody uses are gone', () => {
+    assert.doesNotMatch(readFileSync(JS + '../css/pages/job-detail.css', 'utf8'), /\.benefit/);
 });

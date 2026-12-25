@@ -55,9 +55,8 @@ export default function Privacy({ entity, grievanceEmail, grievanceOfficer, grie
                     <p>
                         Compensation from a verified hire is included in our public salary pages
                         <strong> only if you explicitly opt in</strong>, and even then it is shown solely as part
-                        of an <strong>aggregate</strong> (medians and ranges over a minimum number of people) —
-                        never as an individual figure that could identify you. You can decline sharing at
-                        confirmation time.
+                        of an <strong>aggregate</strong>: rounded figures over at least five people, never with a
+                        name. You can stop sharing at any time on the My Hires page.
                     </p>
 
                     <h2>5. Your rights</h2>

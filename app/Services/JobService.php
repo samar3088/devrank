@@ -5,9 +5,11 @@ namespace App\Services;
 use App\Models\CandidateDocument;
 use App\Models\JobApplication;
 use App\Models\JobListing;
+use App\Models\SavedSearch;
 use App\Models\Setting;
 use App\Models\Tag;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -91,24 +93,17 @@ class JobService
      */
     private function fireJobAlerts(JobListing $job): void
     {
-        $job->loadMissing('tags:id');
-        $notifier = app(NotificationService::class);
+        $job->loadMissing('tags:id,name', 'company:id,company_name');
 
-        \App\Models\SavedSearch::with('user:id')
-            ->where('alerts', true)
-            ->get()
-            ->filter(fn ($s) => $s->matchesJob($job))
-            ->groupBy('user_id')
-            ->each(function ($searches, $userId) use ($job, $notifier) {
-                $notifier->notify(
-                    user:  (int) $userId,
-                    type:  'job_alert',
-                    title: 'New job matches your saved search',
-                    body:  \Illuminate\Support\Str::limit($job->title, 100),
-                    url:   '/jobs/' . $job->slug,
-                    icon:  '🔔',
-                );
-            });
+        app(NotificationService::class)->notifyMany(
+            userIds: SavedSearch::where('alerts', true)->select('id', 'user_id', 'filters')->lazyById(1000)
+                ->filter(fn ($search) => $search->matchesJob($job))->pluck('user_id'),
+            type:  'job_alert',
+            title: 'New job matches your saved search',
+            body:  Str::limit($job->title, 100),
+            url:   '/jobs/' . $job->slug,
+            icon:  '🔔',
+        );
     }
 
     /**
@@ -172,23 +167,21 @@ class JobService
         $workMode   = array_values(array_filter((array) $workMode));
         $experience = array_values(array_filter((array) $experience));
 
-        $query = JobListing::with([
-            'company:id,name,company_name,trust_score',
-            'tags:id,name,slug',
-        ])
-        ->withCount('applications')
-        ->where('status', 'active')
-        ->where('expires_at', '>', now());
+        $query = JobListing::active()
+            ->with([
+                'company:id,name,company_name,trust_score',
+                'tags:id,name,slug',
+            ])
+            ->withCount('applications');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                   ->orWhere('description', 'like', "%{$search}%")
                   ->orWhere('location', 'like', "%{$search}%")
-                  // Search by company too (the search box advertises it).
-                  ->orWhereHas('company', function ($c) use ($search) {
-                      $c->where('company_name', 'like', "%{$search}%");
-                  });
+                  // The search box offers skill and company too.
+                  ->orWhereHas('tags', fn ($t) => $t->where('name', 'like', "%{$search}%"))
+                  ->orWhereHas('company', fn ($c) => $c->where('company_name', 'like', "%{$search}%"));
             });
         }
 
@@ -221,12 +214,12 @@ class JobService
     public function getPublicJob(string $slug, ?int $viewerId = null)
     {
         return JobListing::with([
-            'company:id,name,company_name,company_website,company_size,industry,trust_score,company_description',
+            'company:id,name,company_name,company_website,company_size,industry,trust_score,company_description,is_active',
             'tags:id,name,slug',
         ])
         ->withCount('applications')
         ->where('slug', $slug)
-        ->where(fn ($q) => $q->where('status', 'active')
+        ->where(fn ($q) => $q->active()
             ->when($viewerId, fn ($q) => $q->orWhereHas('applications', fn ($a) => $a->where('user_id', $viewerId))))
         ->firstOrFail();
     }
@@ -236,14 +229,11 @@ class JobService
      */
     public function applyToJob($user, int $jobId, array $data): array
     {
-        $job = \App\Models\JobListing::where('id', $jobId)
-            ->where('status', 'active')
-            ->where('expires_at', '>', now())
-            ->firstOrFail();
+        $job = JobListing::active()->findOrFail($jobId);
 
         // Check monthly limit
         if (!$user->canApplyToJob()) {
-            return ['success' => false, 'message' => 'You have reached your monthly application limit (5).'];
+            return ['success' => false, 'message' => 'You have used all ' . config('devrank.limits.monthly_applications', 5) . ' applications for this month.'];
         }
 
         // Check duplicate
@@ -264,21 +254,29 @@ class JobService
             return ['success' => false, 'message' => 'Your résumé could not be attached. Please upload it again.'];
         }
 
-        // Create application
-        $application = \App\Models\JobApplication::create([
-            'jobs_listing_id' => $jobId,
-            'user_id' => $user->id,
-            'cover_letter' => $data['cover_letter'] ?? null,
-            'resume_path' => $resumePath,
-            'shared_fields' => $data['shared_fields'] ?? [],
-            'status' => 'applied',
-        ]);
+        try {
+            $application = DB::transaction(function () use ($user, $job, $data, $resumePath) {
+                $application = JobApplication::create([
+                    'jobs_listing_id' => $job->id,
+                    'user_id' => $user->id,
+                    'cover_letter' => $data['cover_letter'] ?? null,
+                    'resume_path' => $resumePath,
+                    'shared_fields' => $data['shared_fields'] ?? [],
+                    'status' => 'applied',
+                ]);
+                $user->increment('monthly_job_applications');
+                $job->increment('applications_count');
 
-        // Increment monthly counter
-        $user->increment('monthly_job_applications');
-
-        // Update job application count
-        $job->increment('applications_count');
+                return $application;
+            });
+        } catch (\Throwable $e) {
+            // No application, so its copy of the résumé must not stay behind.
+            app(CandidateDocumentService::class)->deleteFiles(array_filter([$resumePath]));
+            if ($e instanceof UniqueConstraintViolationException) { // a second click in the same moment
+                return ['success' => false, 'message' => 'You have already applied to this job.'];
+            }
+            throw $e;
+        }
 
         // Notify the company of the new applicant.
         app(NotificationService::class)->notify(
@@ -427,9 +425,10 @@ class JobService
      * acknowledged the candidate), which stops the SLA clock, and the company's
      * trust_score is recomputed so responsive/unresponsive conduct is reflected.
      */
-    public function updateApplicationStatus(\App\Models\JobApplication $application, string $status, ?string $rejectionReason = null): void
+    public function updateApplicationStatus(JobApplication $application, string $status, ?string $rejectionReason = null): void
     {
-        $data = ['status' => $status];
+        $moved = $application->status !== $status;
+        $data  = ['status' => $status];
 
         if ($status === 'rejected') {
             $data['rejection_reason'] = $rejectionReason;
@@ -444,8 +443,7 @@ class JobService
 
         // Notify the candidate of the response — closes the SLA/"zero ghosting"
         // loop so a status change (incl. a mandatory-reason rejection) actually
-        // reaches them. 'hired' is handled by the verified-hire flow, and a
-        // candidate-initiated 'withdrawn' needs no ping.
+        // reaches them. 'hired' is handled by the verified-hire flow.
         $labels = [
             'reviewing'   => 'is reviewing your application',
             'shortlisted' => 'shortlisted you',
@@ -453,7 +451,7 @@ class JobService
             'offered'     => 'sent you an offer',
             'rejected'    => 'has responded to your application',
         ];
-        if (isset($labels[$status])) {
+        if ($moved && isset($labels[$status])) {
             $job = $application->jobListing;
             $companyName = $job?->company?->company_name ?: ($job?->company?->name ?? 'A company');
             app(NotificationService::class)->notify(
@@ -472,6 +470,44 @@ class JobService
         if ($company) {
             app(ScoreService::class)->updateTrustScoreForUser($company);
         }
+    }
+
+    /**
+     * The candidate steps back. The company no longer needs the résumé, the letter
+     * or the contact details, so they go.
+     */
+    public function withdrawApplication(JobApplication $application): bool
+    {
+        $resume = DB::transaction(function () use ($application) {
+            $current = JobApplication::whereKey($application->id)->lockForUpdate()->first();
+            if (! $current->canBeWithdrawn()) {
+                return false;
+            }
+            $path = $current->resume_path;
+            $current->update(['status' => 'withdrawn', 'resume_path' => null, 'cover_letter' => null, 'shared_fields' => null]);
+
+            return [$path];
+        });
+        if ($resume === false) {
+            return false;
+        }
+        app(CandidateDocumentService::class)->deleteFiles(array_filter($resume));
+
+        $job = $application->jobListing;
+        app(NotificationService::class)->notify(
+            user:  $job->user_id,
+            type:  'application_withdrawn',
+            title: 'An applicant withdrew',
+            body:  Str::limit('Someone withdrew their application for ' . $job->title . '.', 140),
+            url:   $job->trashed() ? null : "/company/jobs/{$job->id}/applicants",
+            icon:  '↩️',
+            actorId: $application->user_id,
+        );
+        if ($job->company) {
+            app(ScoreService::class)->updateTrustScoreForUser($job->company);
+        }
+
+        return true;
     }
 
     /**
@@ -534,7 +570,7 @@ class JobService
         foreach ([true, false] as $open) {
             $due = fn () => JobApplication::overdue()->whereNull($open ? 'job_closes_at' : 'reply_reminded_at');
 
-            JobListing::where('status', $open ? '=' : '!=', 'active')->whereIn('id', $due()->select('jobs_listing_id'))
+            JobListing::where('status', $open ? '=' : '!=', 'active')->whereHas('company')->whereIn('id', $due()->select('jobs_listing_id'))
                 ->withMin(['applications as first_date' => fn ($q) => $q->awaitingReply()], 'job_closes_at')
                 ->chunkById(200, function ($jobs) use ($open, $due, $remindAfter, $closesAt, $notifier, &$reminded) {
                     foreach ($jobs as $job) {

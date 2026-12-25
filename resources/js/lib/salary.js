@@ -9,6 +9,15 @@ function currencySymbol(currency, locale) {
     }
 }
 
+/** One rounded amount, such as ₹25.5 lakh, ₹1.2 crore or $90,000. */
+export function formatAmount(amount, currency) {
+    const inr = currency === 'INR';
+    const text = inr && amount >= 1e7 ? `${+(amount / 1e7).toFixed(2)} crore`
+        : inr && amount >= 1e5 ? `${+(amount / 1e5).toFixed(1)} lakh`
+        : amount.toLocaleString(inr ? 'en-IN' : 'en-US');
+    return currencySymbol(currency, inr ? 'en-IN' : 'en-US') + text;
+}
+
 /** A job's pay as text, or null when none was given. Yearly rupees read as lakhs. */
 export function formatSalary({ salary_min: min, salary_max: max, salary_currency: currency = 'INR', salary_period: period }) {
     if (!min && !max) return null;

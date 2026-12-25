@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\HireOutcome;
 use App\Models\JobApplication;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -118,17 +117,11 @@ class HireService
      * Candidate confirms the hire happened. Optionally opts into contributing
      * their (anonymised, aggregate-only) compensation to salary transparency.
      */
-    public function confirm(HireOutcome $outcome, bool $shareSalary): void
+    public function confirm(HireOutcome $outcome, bool $shareSalary): bool
     {
-        if ($outcome->status === 'verified') {
-            return;
+        if (! $this->answer($outcome, ['status' => 'verified', 'candidate_confirmed_at' => now(), 'salary_shared' => $shareSalary])) {
+            return false;
         }
-
-        $outcome->update([
-            'status'                 => 'verified',
-            'candidate_confirmed_at' => now(),
-            'salary_shared'          => $shareSalary,
-        ]);
 
         $candidate = $outcome->candidate;
         $this->notifications->notify(
@@ -140,6 +133,17 @@ class HireService
             icon:  '✓',
             actorId: $outcome->candidate_id,
         );
+
+        return true;
+    }
+
+    /** The candidate answers once: only a hire that still waits changes, also when two answers arrive together. */
+    private function answer(HireOutcome $outcome, array $changes): bool
+    {
+        $changed = HireOutcome::whereKey($outcome->id)->where('status', 'pending')->update($changes) === 1;
+        $outcome->refresh();
+
+        return $changed;
     }
 
     /**
@@ -147,17 +151,12 @@ class HireService
      * to the `offered` stage so the pipeline stays honest, and the company is
      * notified.
      */
-    public function decline(HireOutcome $outcome): void
+    public function decline(HireOutcome $outcome): bool
     {
-        if ($outcome->status === 'declined') {
-            return;
-        }
-
-        DB::transaction(function () use ($outcome) {
-            $outcome->update([
-                'status'        => 'declined',
-                'salary_shared' => false,
-            ]);
+        return DB::transaction(function () use ($outcome) {
+            if (! $this->answer($outcome, ['status' => 'declined', 'salary_shared' => false])) {
+                return false;
+            }
 
             // Roll the pipeline back off the terminal stage.
             $application = $outcome->application;
@@ -175,6 +174,8 @@ class HireService
                 icon:  '↩️',
                 actorId: $outcome->candidate_id,
             );
+
+            return true;
         });
     }
 
@@ -231,122 +232,75 @@ class HireService
     }
 
     /**
-     * Aggregate, k-anonymised salary transparency built from verified hires
-     * whose candidate opted into sharing. Never exposes an individual figure:
-     * every bucket is suppressed until it has `hires.min_sample` data points.
+     * Public salary figures from verified hires whose candidate shares the salary.
+     * Nobody's own figure may be worked out from them: one offer per person, a group
+     * shows only from `hires.min_sample` people, its 25th to 75th range only from
+     * `hires.range_sample`, and every figure is rounded.
      *
-     * Salaries are annualised (monthly × 12) and grouped per currency so figures
-     * are never mixed. Returns the largest currency group, plus overall / by
-     * experience level / by role breakdowns.
+     * Salaries are annualised (monthly × 12). Only the currency most people were
+     * paid in is shown, so currencies are never mixed.
      */
     public function salaryTransparency(): array
     {
-        $min = (int) config('devrank.hires.min_sample', 3);
+        $min = (int) config('devrank.hires.min_sample');
 
-        $rows = HireOutcome::verified()
+        $byCurrency = HireOutcome::verified()
             ->where('salary_shared', true)
             ->whereNotNull('offered_salary')
-            ->get(['offered_salary', 'salary_currency', 'salary_period', 'experience_level', 'role_title']);
+            ->latest('id')
+            ->get(['candidate_id', 'offered_salary', 'salary_currency', 'salary_period', 'experience_level', 'role_title'])
+            ->unique('candidate_id')
+            ->groupBy('salary_currency')
+            ->sortByDesc(fn ($offers) => $offers->count());
 
-        $totalVerified = HireOutcome::verified()->count();
-
-        if ($rows->isEmpty()) {
-            return [
-                'available'      => false,
-                'min_sample'     => $min,
-                'shared_count'   => 0,
-                'verified_count' => $totalVerified,
-            ];
+        $currency = $byCurrency->keys()->first();
+        $offers   = $byCurrency->first() ?? collect();
+        $figures  = [
+            'available'      => $offers->count() >= $min,
+            'min_sample'     => $min,
+            'range_sample'   => (int) config('devrank.hires.range_sample'),
+            'shared_count'   => $offers->count(),
+            'verified_count' => HireOutcome::verified()->count(),
+            'currency'       => $currency,
+        ];
+        if (! $figures['available']) {
+            return $figures;
         }
 
-        // Group by currency; report on the currency with the most data points so
-        // we never blend, say, INR and USD into one meaningless median.
-        $byCurrency = $rows->groupBy('salary_currency')->sortByDesc(fn ($g) => $g->count());
-        $currency   = $byCurrency->keys()->first();
-        $group      = $byCurrency->first();
-
-        $values = $group->map(fn ($o) => $o->salary_period === 'monthly'
-            ? (int) $o->offered_salary * 12
-            : (int) $o->offered_salary)->values();
-
-        if ($values->count() < $min) {
-            return [
-                'available'      => false,
-                'min_sample'     => $min,
-                'shared_count'   => $rows->count(),
-                'verified_count' => $totalVerified,
-                'currency'       => $currency,
-            ];
-        }
-
-        // By experience level (suppress small buckets).
-        $byLevel = $group->groupBy(fn ($o) => $o->experience_level ?: 'unspecified')
-            ->map(function ($g) use ($min) {
-                if ($g->count() < $min) {
-                    return null;
-                }
-                $vals = $g->map(fn ($o) => $o->salary_period === 'monthly' ? (int) $o->offered_salary * 12 : (int) $o->offered_salary);
-                return $this->summary($vals) + ['count' => $g->count()];
-            })
-            ->filter()
-            ->map(fn ($s, $level) => $s + ['label' => ucfirst($level)])
-            ->values();
-
-        // By role title (normalised, suppress small buckets, top 8).
-        $byRole = $group->groupBy(fn ($o) => Str::of($o->role_title)->lower()->trim()->toString())
-            ->map(function ($g, $key) use ($min) {
-                if ($g->count() < $min) {
-                    return null;
-                }
-                $vals = $g->map(fn ($o) => $o->salary_period === 'monthly' ? (int) $o->offered_salary * 12 : (int) $o->offered_salary);
-                return $this->summary($vals) + ['count' => $g->count(), 'label' => $g->first()->role_title];
-            })
-            ->filter()
+        $groups = fn (callable $key, callable $label) => $offers->groupBy($key)
+            ->filter(fn ($group) => $group->count() >= $min)
+            ->map(fn ($group) => $this->summary($group, $currency) + ['label' => $label($group->first())])
             ->sortByDesc('count')
             ->take(8)
             ->values();
 
-        return [
-            'available'      => true,
-            'min_sample'     => $min,
-            'currency'       => $currency,
-            'shared_count'   => $values->count(),
-            'verified_count' => $totalVerified,
-            'overall'        => $this->summary($values) + ['count' => $values->count()],
-            'by_level'       => $byLevel,
-            'by_role'        => $byRole,
+        return $figures + [
+            'overall'  => $this->summary($offers, $currency),
+            'by_level' => $groups(fn ($o) => $o->experience_level ?: 'unspecified', fn ($o) => ucfirst($o->experience_level ?: 'unspecified')),
+            'by_role'  => $groups(fn ($o) => Str::of($o->role_title)->lower()->trim()->toString(), fn ($o) => $o->role_title),
         ];
     }
 
-    /**
-     * Median / 25th / 75th percentile / min / max for a set of figures.
-     */
-    private function summary($values): array
+    /** Never the lowest or highest: those are one person's salary. */
+    private function summary($offers, string $currency): array
     {
-        $sorted = $values->sort()->values();
+        $sorted = $offers->map(fn ($o) => $o->offered_salary * ($o->salary_period === 'monthly' ? 12 : 1))->sort()->values();
+        $step   = $currency === 'INR' ? 50000 : 1000;
+        $figure = fn (float $q) => (int) round($this->percentile($sorted, $q) / $step) * $step;
+        $range  = $sorted->count() >= (int) config('devrank.hires.range_sample');
 
-        // Deliberately NO min/max: at the k-anonymity floor those are the exact
-        // lowest/highest individual offers in the bucket. Median + interpolated
-        // percentiles never expose a single person's figure.
         return [
-            'median' => $this->percentile($sorted, 0.50),
-            'p25'    => $this->percentile($sorted, 0.25),
-            'p75'    => $this->percentile($sorted, 0.75),
+            'count'  => $sorted->count(),
+            'median' => $figure(0.50),
+            'p25'    => $range ? $figure(0.25) : null,
+            'p75'    => $range ? $figure(0.75) : null,
         ];
     }
 
     /** Linear-interpolated percentile over an already-sorted collection. */
     private function percentile($sorted, float $q): int
     {
-        $n = $sorted->count();
-        if ($n === 0) {
-            return 0;
-        }
-        if ($n === 1) {
-            return (int) $sorted->first();
-        }
-
-        $pos   = $q * ($n - 1);
+        $pos   = $q * ($sorted->count() - 1);
         $lower = (int) floor($pos);
         $upper = (int) ceil($pos);
         $frac  = $pos - $lower;

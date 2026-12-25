@@ -208,6 +208,9 @@ class AccountService
             \App\Models\HireOutcome::where('candidate_id', $user->id)
                 ->update(['offered_salary' => null, 'salary_shared' => false]);
 
+            // Nobody can answer applicants any more.
+            $user->jobListings()->whereIn('status', ['active', 'paused'])->update(['status' => 'closed']);
+
             // Child tables carrying personal data — soft-delete means the FK
             // cascade won't fire, so scrub them explicitly.
             \App\Models\MockInterview::where('user_id', $user->id)->delete();   // transcripts = their own words

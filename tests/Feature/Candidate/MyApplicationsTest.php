@@ -32,7 +32,7 @@ class MyApplicationsTest extends TestCase
     public function test_a_rejected_candidate_reads_the_reason_and_is_led_to_it(): void
     {
         $candidate = $this->user();
-        $application = $this->application($candidate, ['company_notes' => 'QA private note']);
+        $application = $this->application($candidate);
         $this->application($this->user()); // someone else's
 
         $this->actingAs($candidate)->get('/my-applications')->assertInertia(fn (Assert $p) => $p->component('Candidate/Applications')
@@ -44,10 +44,9 @@ class MyApplicationsTest extends TestCase
             ->put("/company/applications/{$application->id}/status", ['status' => 'rejected', 'rejection_reason' => self::REASON])->assertSessionHasNoErrors();
 
         $this->assertSame('/my-applications', UserNotification::where('user_id', $candidate->id)->where('type', 'application_status')->value('url'));
-        $page = $this->actingAs($candidate)->get('/my-applications')->assertInertia(fn (Assert $p) => $p
+        $this->actingAs($candidate)->get('/my-applications')->assertInertia(fn (Assert $p) => $p
             ->where('applications.data.0.status', 'rejected')->where('applications.data.0.reason', self::REASON)
             ->whereNot('applications.data.0.answered_at', null));
-        $this->assertStringNotContainsString('QA private note', $page->getContent());
 
         // The company changed its mind: the old reason no longer applies.
         $this->actingAs($application->jobListing->company)->put("/company/applications/{$application->id}/status", ['status' => 'interview']);
@@ -62,6 +61,43 @@ class MyApplicationsTest extends TestCase
 
         $this->actingAs($candidate)->get('/my-applications')->assertInertia(fn (Assert $p) => $p
             ->where('applications.data.0.title', 'QA Test job')->where('applications.data.0.slug', null)->where('applications.data.0.reason', self::REASON));
+    }
+
+    public function test_a_candidate_can_withdraw_and_the_company_loses_the_personal_details(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local')->put('resumes/qa.pdf', 'QA');
+        $candidate = $this->user();
+        $application = $this->application($candidate, ['resume_path' => 'resumes/qa.pdf', 'cover_letter' => 'QA letter', 'shared_fields' => ['email']]);
+        $company = $application->jobListing->company;
+        $this->actingAs($this->user())->post("/my-applications/{$application->id}/withdraw")->assertForbidden();
+
+        $this->actingAs($candidate)->get('/my-applications')->assertInertia(fn (Assert $p) => $p->where('applications.data.0.can_withdraw', true));
+        $this->post("/my-applications/{$application->id}/withdraw")->assertSessionHas('success');
+
+        $application->refresh();
+        $this->assertSame(['withdrawn', null, null, null], [$application->status, $application->resume_path, $application->cover_letter, $application->shared_fields]);
+        \Illuminate\Support\Facades\Storage::disk('local')->assertMissing('resumes/qa.pdf');
+        $notice = UserNotification::where('user_id', $company->id)->where('type', 'application_withdrawn')->sole();
+        $this->assertStringNotContainsString($candidate->name, $notice->title.$notice->body);
+        $this->get('/my-applications')->assertInertia(fn (Assert $p) => $p->where('applications.data.0.can_withdraw', false));
+        $this->actingAs($company)->get("/company/jobs/{$application->jobs_listing_id}/applicants")->assertDontSee($candidate->email)
+            ->assertInertia(fn (Assert $p) => $p->where('awaitingCount', 0));
+        // Someone who left without an answer does not count as answered.
+        $this->get("/company/{$company->id}")->assertInertia(fn (Assert $p) => $p->where('response_rate', null));
+
+        // Once is enough, and a decided application stays as it is.
+        $this->actingAs($candidate)->post("/my-applications/{$application->id}/withdraw")->assertSessionHas('error');
+        $this->assertSame(1, UserNotification::where('type', 'application_withdrawn')->count());
+        foreach (['rejected', 'hired'] as $status) {
+            $decided = $this->application($candidate, ['status' => $status, 'cover_letter' => 'QA letter']);
+            $this->post("/my-applications/{$decided->id}/withdraw")->assertSessionHas('error');
+            $this->assertSame([$status, 'QA letter'], [$decided->fresh()->status, $decided->fresh()->cover_letter]);
+        }
+    }
+
+    public function test_the_unused_notes_column_is_gone(): void
+    {
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('job_applications', 'company_notes'));
     }
 
     public function test_the_page_is_for_candidates_only(): void

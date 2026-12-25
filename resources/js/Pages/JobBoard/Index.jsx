@@ -6,6 +6,7 @@ import CountUp from '@/Components/CountUp';
 import SaveJobButton from '@/Components/SaveJobButton';
 import { promptDialog, toast } from '@/lib/dialog';
 import { formatSalary } from '@/lib/salary';
+import { EXPERIENCE_LEVELS } from '@/lib/jobOptions';
 
 export default function JobsIndex() {
     const { jobs, tags, filters, auth, savedJobIds } = usePage().props;
@@ -109,6 +110,7 @@ export default function JobsIndex() {
                     <input
                         type="text"
                         className="jobs-search-input"
+                        aria-label="Search jobs by title, skill or company"
                         placeholder="🔍  Search jobs — title, skill, company…"
                         value={search}
                         onChange={e => setSearch(e.target.value)}
@@ -160,32 +162,25 @@ export default function JobsIndex() {
                         {/* Experience (multi-select) */}
                         <div className="filter-section">
                             <div className="filter-title">Experience Level</div>
-                            {['junior', 'mid', 'senior', 'lead'].map(level => (
+                            {EXPERIENCE_LEVELS.map(([level, label]) => (
                                 <label key={level} className="filter-option">
                                     <input
                                         type="checkbox"
                                         checked={isChecked('experience', level)}
                                         onChange={() => toggleFilter('experience', level)}
                                     />
-                                    {level.charAt(0).toUpperCase() + level.slice(1)}
+                                    {label}
                                 </label>
                             ))}
                         </div>
 
                         {/* Skills Tags */}
                         <div className="filter-section">
-                            <div className="filter-title">Skills</div>
-                            <div className="tags" style={{ gap: '6px' }}>
-                                {tags.slice(0, 12).map(tag => (
-                                    <span
-                                        key={tag.id}
-                                        className={`tag ${parseInt(filters?.tag) === tag.id ? 'active-tag' : ''}`}
-                                        onClick={() => applyFilters({ tag: parseInt(filters?.tag) === tag.id ? '' : tag.id })}
-                                    >
-                                        {tag.name}
-                                    </span>
-                                ))}
-                            </div>
+                            <div className="filter-title">Skill</div>
+                            <select className="form-select" aria-label="Skill" value={filters?.tag || ''} onChange={e => applyFilters({ tag: e.target.value })}>
+                                <option value="">All skills</option>
+                                {tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+                            </select>
                         </div>
                     </div>
 
@@ -214,9 +209,9 @@ export default function JobsIndex() {
                                             <div>
                                                 <div style={{ fontSize: '14px', fontWeight: 600 }}>{job.company?.company_name}</div>
                                                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                    <span className="stars-sm">{'★'.repeat(Math.round((job.company?.trust_score || 80) / 20))}</span>
+                                                    <span className="stars-sm">{'★'.repeat(Math.round((job.company?.trust_score ?? 0) / 20))}</span>
                                                     <span style={{ fontSize: '11px', color: 'var(--text3)' }}>
-                                                        {job.company?.trust_score || '—'}/100 Trust
+                                                        {job.company?.trust_score ?? 0}/100 Trust
                                                     </span>
                                                 </div>
                                             </div>

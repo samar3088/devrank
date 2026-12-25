@@ -3,6 +3,7 @@ import { useState } from 'react';
 import CompanyLayout from '@/Layouts/CompanyLayout';
 import LoadingButton from '@/Components/LoadingButton';
 import CountUp from '@/Components/CountUp';
+import JobFields, { Field, JobFormErrors, SkillErrors } from '@/Components/JobFields';
 
 export default function EditJob() {
     const { job, tags, expiryDays, needsNewPeriod } = usePage().props;
@@ -23,7 +24,8 @@ export default function EditJob() {
         salary_currency: job.salary_currency ?? 'INR',
         salary_period:   job.salary_period   ?? 'yearly',
         status:          job.status          ?? 'active',
-        tags:            job.tags?.map(t => t.id) ?? [],
+        // A skill that was taken off the list since can no longer be saved with the job.
+        tags:            job.tags?.map(t => t.id).filter(id => tags.some(t => t.id === id)) ?? [],
     });
 
     function handleSubmit(e) {
@@ -67,239 +69,31 @@ export default function EditJob() {
                     <p>Update the details for <strong>{job.title}</strong>.</p>
                 </div>
 
-                {/* Global errors */}
-                {Object.keys(form.errors).length > 0 && (
-                    <div style={{
-                        background: 'color-mix(in srgb, var(--coral) 10%, transparent)',
-                        border: '1px solid color-mix(in srgb, var(--coral) 30%, transparent)',
-                        borderRadius: 'var(--r)',
-                        padding: '12px 16px',
-                        marginBottom: 24,
-                        fontSize: 13,
-                        color: 'var(--coral)',
-                    }}>
-                        Please fix the errors below before saving.
-                    </div>
-                )}
+                <JobFormErrors errors={form.errors} />
 
                 <div className="layout-sidebar-right" style={{ gap: 24 }}>
 
                     {/* ── Left: Main Form ─────────────────────────────── */}
                     <form onSubmit={handleSubmit} data-reveal-stagger="70">
 
-                        {/* Basic Info */}
-                        <div className="job-form-section" data-reveal>
-                            <div className="job-form-section-title">Basic Information</div>
-
-                            <div className="form-group">
-                                <label className="form-label">
-                                    Job Title <span style={{ color: 'var(--coral)' }}>*</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    className={`form-input${form.errors.title ? ' is-error' : ''}`}
-                                    placeholder="e.g. Senior React Developer"
-                                    value={form.data.title}
-                                    onChange={e => form.setData('title', e.target.value)}
-                                />
-                                {form.errors.title && <span className="form-error">{form.errors.title}</span>}
-                            </div>
-
-                            <div className="form-group">
-                                <label className="form-label">
-                                    Job Description <span style={{ color: 'var(--coral)' }}>*</span>
-                                </label>
-                                <textarea
-                                    className={`form-input${form.errors.description ? ' is-error' : ''}`}
-                                    rows={6}
-                                    placeholder="Describe the role, responsibilities, and what the candidate will work on..."
-                                    value={form.data.description}
-                                    onChange={e => form.setData('description', e.target.value)}
-                                    style={{ resize: 'vertical' }}
-                                />
-                                {form.errors.description && <span className="form-error">{form.errors.description}</span>}
-                            </div>
-
-                            <div className="form-group">
-                                <label className="form-label">
-                                    Requirements
-                                </label>
-                                <textarea
-                                    className={`form-input${form.errors.requirements ? ' is-error' : ''}`}
-                                    rows={5}
-                                    placeholder="List the skills, qualifications, and experience required..."
-                                    value={form.data.requirements}
-                                    onChange={e => form.setData('requirements', e.target.value)}
-                                    style={{ resize: 'vertical' }}
-                                />
-                                {form.errors.requirements && <span className="form-error">{form.errors.requirements}</span>}
-                            </div>
-
-                            <div className="form-group" style={{ marginBottom: 0 }}>
-                                <label className="form-label">Benefits</label>
-                                <textarea
-                                    className="form-input"
-                                    rows={4}
-                                    placeholder="Salary, health insurance, remote work, learning budget..."
-                                    value={form.data.benefits}
-                                    onChange={e => form.setData('benefits', e.target.value)}
-                                    style={{ resize: 'vertical' }}
-                                />
-                            </div>
-                        </div>
-
-                        {/* Job Details */}
-                        <div className="job-form-section" data-reveal>
-                            <div className="job-form-section-title">Job Details</div>
-
-                            <div className="form-row">
-                                <div className="form-group">
-                                    <label className="form-label">Job Type</label>
-                                    <select
-                                        className="form-select"
-                                        value={form.data.job_type}
-                                        onChange={e => form.setData('job_type', e.target.value)}
-                                    >
-                                        <option value="full-time">Full-time</option>
-                                        <option value="part-time">Part-time</option>
-                                        <option value="contract">Contract</option>
-                                        <option value="freelance">Freelance</option>
-                                        <option value="internship">Internship</option>
-                                    </select>
-                                </div>
-                                <div className="form-group">
-                                    <label className="form-label">Work Mode</label>
-                                    <select
-                                        className="form-select"
-                                        value={form.data.work_mode}
-                                        onChange={e => form.setData('work_mode', e.target.value)}
-                                    >
-                                        <option value="onsite">Onsite</option>
-                                        <option value="remote">Remote</option>
-                                        <option value="hybrid">Hybrid</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="form-row">
-                                <div className="form-group">
-                                    <label className="form-label">Location</label>
-                                    <input
-                                        type="text"
-                                        className="form-input"
-                                        placeholder="e.g. Bengaluru, Remote"
-                                        value={form.data.location}
-                                        onChange={e => form.setData('location', e.target.value)}
-                                    />
-                                </div>
-                                <div className="form-group">
-                                    <label className="form-label">Experience Level</label>
-                                    <select
-                                        className="form-select"
-                                        value={form.data.experience_level}
-                                        onChange={e => form.setData('experience_level', e.target.value)}
-                                    >
-                                        <option value="">Select level</option>
-                                        <option value="junior">Junior</option>
-                                        <option value="mid">Mid-level</option>
-                                        <option value="senior">Senior</option>
-                                        <option value="lead">Lead / Principal</option>
-                                        <option value="manager">Manager</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="form-group" style={{ marginBottom: 0 }}>
-                                <label className="form-label">Experience Range</label>
-                                <input
-                                    type="text"
-                                    className="form-input"
-                                    placeholder="e.g. 3–5 years"
-                                    value={form.data.experience_range}
-                                    onChange={e => form.setData('experience_range', e.target.value)}
-                                />
-                            </div>
-                        </div>
-
-                        {/* Salary */}
-                        <div className="job-form-section" data-reveal>
-                            <div className="job-form-section-title">Salary</div>
-
-                            <div className="form-row">
-                                <div className="form-group">
-                                    <label className="form-label">Minimum</label>
-                                    <input
-                                        type="number"
-                                        required={form.data.status === 'active'} min="1" step="1"
-                                        className="form-input"
-                                        placeholder="e.g. 1200000"
-                                        value={form.data.salary_min}
-                                        onChange={e => form.setData('salary_min', e.target.value)}
-                                    />
-                                    {form.errors.salary_min && <span className="form-error">{form.errors.salary_min}</span>}
-                                </div>
-                                <div className="form-group">
-                                    <label className="form-label">Maximum</label>
-                                    <input
-                                        type="number"
-                                        required={form.data.status === 'active'} min="1" step="1"
-                                        className="form-input"
-                                        placeholder="e.g. 1800000"
-                                        value={form.data.salary_max}
-                                        onChange={e => form.setData('salary_max', e.target.value)}
-                                    />
-                                    {form.errors.salary_max && <span className="form-error">{form.errors.salary_max}</span>}
-                                </div>
-                            </div>
-
-                            <div className="form-row" style={{ marginBottom: 0 }}>
-                                <div className="form-group" style={{ marginBottom: 0 }}>
-                                    <label className="form-label">Currency</label>
-                                    <select
-                                        className="form-select"
-                                        value={form.data.salary_currency}
-                                        onChange={e => form.setData('salary_currency', e.target.value)}
-                                    >
-                                        <option value="INR">INR (₹)</option>
-                                        <option value="USD">USD ($)</option>
-                                        <option value="EUR">EUR (€)</option>
-                                        <option value="GBP">GBP (£)</option>
-                                    </select>
-                                </div>
-                                <div className="form-group" style={{ marginBottom: 0 }}>
-                                    <label className="form-label">Period</label>
-                                    <select
-                                        className="form-select"
-                                        value={form.data.salary_period}
-                                        onChange={e => form.setData('salary_period', e.target.value)}
-                                    >
-                                        <option value="yearly">Per Year</option>
-                                        <option value="monthly">Per Month</option>
-                                        <option value="hourly">Per Hour</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
+                        <JobFields form={form} salaryRequired={form.data.status === 'active'} />
 
                         {/* Status */}
                         <div className="job-form-section" data-reveal>
                             <div className="job-form-section-title">Listing Status</div>
-                            <div className="form-group" style={{ marginBottom: 0 }}>
-                                <label className="form-label">Status</label>
-                                <select
-                                    className="form-select"
-                                    value={form.data.status}
-                                    onChange={e => form.setData('status', e.target.value)}
-                                >
-                                    {job.status === 'expired' && <option value="expired">Expired — no longer listed</option>}
-                                    <option value="active">Active — visible to candidates</option>
-                                    <option value="paused">Paused — hidden from listing</option>
-                                    <option value="closed">Closed — no more applications</option>
-                                </select>
-                                <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 6 }}>
-                                    Pausing a job hides it from the public board without deleting it.
-                                </div>
-                                {form.errors.status && <span className="form-error">{form.errors.status}</span>}
+                            <div>
+                                <Field label="Status" error={form.errors.status} hint="Pausing a job hides it from the public board without deleting it.">
+                                    <select
+                                        className="form-select"
+                                        value={form.data.status}
+                                        onChange={e => form.setData('status', e.target.value)}
+                                    >
+                                        {job.status === 'expired' && <option value="expired">Expired — no longer listed</option>}
+                                        <option value="active">Active — visible to candidates</option>
+                                        <option value="paused">Paused — hidden from listing</option>
+                                        <option value="closed">Closed — no more applications</option>
+                                    </select>
+                                </Field>
                                 {needsNewPeriod && (
                                     <div style={{ fontSize: 13, color: 'var(--champagne)', marginTop: 8 }}>
                                         The end date of this job has passed. Set it to Active to open it for another {expiryDays} days. That uses one of your job posts for this month.
@@ -372,16 +166,13 @@ export default function EditJob() {
                                 </div>
                             )}
 
-                            {form.errors.tags && (
-                                <span className="form-error" style={{ display: 'block', marginBottom: 8 }}>
-                                    {form.errors.tags}
-                                </span>
-                            )}
+                            <SkillErrors errors={form.errors} />
 
                             {/* Search */}
                             <input
                                 type="text"
                                 className="form-input"
+                                aria-label="Search tags"
                                 placeholder="Search tags..."
                                 value={tagSearch}
                                 onChange={e => setTagSearch(e.target.value)}

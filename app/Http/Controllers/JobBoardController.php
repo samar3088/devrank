@@ -19,18 +19,14 @@ class JobBoardController extends Controller
      */
     public function index(Request $request)
     {
-        // Filters are multi-select — normalise each to an array of values.
-        $jobType    = array_values(array_filter((array) $request->input('job_type', [])));
-        $workMode   = array_values(array_filter((array) $request->input('work_mode', [])));
-        $experience = array_values(array_filter((array) $request->input('experience', [])));
+        // Filters are multi-select — normalise each to an array of values. Anything
+        // the page never sends (a list inside a list, a word as skill id) is ignored.
+        $list = fn (string $key) => array_values(array_filter((array) $request->input($key, []), fn ($v) => is_string($v) && $v !== ''));
+        [$jobType, $workMode, $experience] = [$list('job_type'), $list('work_mode'), $list('experience')];
+        $search = is_string($request->input('search')) ? $request->input('search') : '';
+        $tag    = filter_var($request->input('tag'), FILTER_VALIDATE_INT) ?: null;
 
-        $jobs = $this->jobService->getPublicJobs(
-            $request->input('search'),
-            $jobType,
-            $workMode,
-            $experience,
-            $request->input('tag')
-        );
+        $jobs = $this->jobService->getPublicJobs($search, $jobType, $workMode, $experience, $tag);
 
         $tags = $this->jobService->getApprovedTags();
 
@@ -41,11 +37,11 @@ class JobBoardController extends Controller
                 ? $request->user()->savedJobs()->whereIn('jobs_listing.id', $jobs->pluck('id'))->pluck('jobs_listing.id')
                 : [],
             'filters' => [
-                'search' => $request->input('search', ''),
+                'search' => $search,
                 'job_type' => $jobType,
                 'work_mode' => $workMode,
                 'experience' => $experience,
-                'tag' => $request->input('tag', ''),
+                'tag' => $tag ?? '',
             ],
         ]);
     }
@@ -56,6 +52,8 @@ class JobBoardController extends Controller
     public function show(string $slug, CandidateDocumentService $documents)
     {
         $job = $this->jobService->getPublicJob($slug, auth()->id());
+        $isOpen = $job->isOpen();
+        $job->company?->makeHidden('is_active');
         $job->increment('views_count');
 
         $hasApplied = false;
@@ -84,6 +82,8 @@ class JobBoardController extends Controller
 
         return Inertia::render('JobBoard/Show', [
             'job' => $job,
+            'isOpen' => $isOpen,
+            'applyLimit' => (int) config('devrank.limits.monthly_applications', 5),
             'reply_days' => $this->jobService->replyDays($job->user_id),
             'hasApplied' => $hasApplied,
             'canApply' => $canApply,
@@ -103,7 +103,9 @@ class JobBoardController extends Controller
         }
 
         // A file form sends each line break as two characters; the form counts one.
-        $request->merge(['cover_letter' => str_replace("\r\n", "\n", (string) $request->input('cover_letter')) ?: null]);
+        if (is_string($request->input('cover_letter'))) {
+            $request->merge(['cover_letter' => str_replace("\r\n", "\n", $request->input('cover_letter')) ?: null]);
+        }
 
         $validated = $request->validate([
             'cover_letter'    => ['nullable', 'string', 'max:2000'],

@@ -102,7 +102,7 @@ class PublicProfileService
             ->firstOrFail();
 
         $activeJobs = $user->jobListings()
-            ->where('status', 'active')
+            ->active()
             ->with('tags:id,name,slug')
             ->latest()
             ->get();
@@ -116,7 +116,7 @@ class PublicProfileService
         $responseRate = null;
         if ($jobIds->isNotEmpty()) {
             $applications = \App\Models\JobApplication::whereIn('jobs_listing_id', $jobIds);
-            $answered = (clone $applications)->where(fn ($q) => $q->where('status', '!=', 'applied')->orWhereNotNull('responded_at'))->count();
+            $answered = (clone $applications)->where(fn ($q) => $q->whereNotIn('status', ['applied', 'withdrawn'])->orWhereNotNull('responded_at'))->count();
             $received = $answered + $applications->awaitingReply()->count();
             if ($received > 0) {
                 $responseRate = (int) round(100 * $answered / $received);

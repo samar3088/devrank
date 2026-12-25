@@ -44,12 +44,6 @@
     gap: 16px;
 }
 
-.form-row-3 {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 16px;
-}
-
 .form-group {
     display: flex;
     flex-direction: column;
@@ -210,8 +204,7 @@
 }
 
 @media (max-width: 768px) {
-    .form-row,
-    .form-row-3 {
+    .form-row {
         grid-template-columns: 1fr;
     }
     .form-actions {

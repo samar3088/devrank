@@ -1,5 +1,6 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import MainLayout from '@/Layouts/MainLayout';
+import { confirmDialog, toast } from '@/lib/dialog';
 
 const STATUS = {
     applied:     ['Waiting for an answer', 'var(--text2)'],
@@ -13,6 +14,16 @@ const STATUS = {
 };
 
 const day = date => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+async function withdraw(id, title) {
+    const sure = await confirmDialog(`Withdraw your application for ${title}? The company loses your résumé, letter and contact details. You cannot apply to this job again.`,
+        { title: 'Withdraw application', confirmText: 'Withdraw', danger: true });
+    if (!sure) return;
+    router.post(`/my-applications/${id}/withdraw`, {}, {
+        preserveScroll: true,
+        onSuccess: ({ props: { flash } }) => toast(flash.error ?? flash.success, flash.error ? 'error' : 'success'),
+    });
+}
 
 export default function Applications({ applications }) {
     return (
@@ -32,7 +43,7 @@ export default function Applications({ applications }) {
                     </div>
                 )}
 
-                {applications.data.map(({ id, title, slug, company, status, reason, applied_at, answered_at }) => {
+                {applications.data.map(({ id, title, slug, company, status, reason, applied_at, answered_at, can_withdraw }) => {
                     const [label, color] = STATUS[status] ?? [status, 'var(--text2)'];
                     return (
                         <div key={id} className="pub-job-card">
@@ -54,6 +65,9 @@ export default function Applications({ applications }) {
                                     </div>
                                 )}
                             </div>
+                            {can_withdraw && (
+                                <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'center' }} onClick={() => withdraw(id, title)}>Withdraw</button>
+                            )}
                         </div>
                     );
                 })}

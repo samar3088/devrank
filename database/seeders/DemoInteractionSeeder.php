@@ -49,7 +49,6 @@ class DemoInteractionSeeder extends Seeder
                     'cover_letter' => $this->randomCoverLetter($candidate->name, $job->title),
                     'status' => $status,
                     'rejection_reason' => $status === 'rejected' ? $this->randomRejectionReason() : null,
-                    'company_notes' => in_array($status, ['shortlisted', 'interviewing', 'offered']) ? 'Strong candidate, good fit for the role.' : null,
                     // A non-"applied" status means the company has responded — stamp
                     // responded_at so the SLA/trust model sees consistent data.
                     'responded_at' => $status !== 'applied'

@@ -12,6 +12,11 @@ class JobListing extends Model
 
     protected $table = 'jobs_listing';
 
+    // The same lists for the page are in resources/js/lib/jobOptions.js.
+    public const EXPERIENCE_LEVELS = ['junior', 'mid', 'senior', 'lead', 'principal', 'manager'];
+
+    public const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
+
     protected $fillable = [
         'user_id',
         'title',
@@ -80,9 +85,17 @@ class JobListing extends Model
         return $this->hasMany(JobApplication::class, 'jobs_listing_id');
     }
 
+    /** Open for applications: listed, before its end date, and the company can answer (not blocked or closed). */
     public function scopeActive($query)
     {
-        return $query->where('status', 'active')->where('expires_at', '>', now());
+        return $query->where('status', 'active')->where('expires_at', '>', now())
+            ->whereHas('company', fn ($company) => $company->where('is_active', true));
+    }
+
+    /** The same rule as scopeActive for one loaded job; its company needs `is_active`. */
+    public function isOpen(): bool
+    {
+        return $this->status === 'active' && ! $this->isExpired() && (bool) $this->company?->is_active;
     }
 
     public function scopeFeatured($query)

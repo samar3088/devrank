@@ -2,7 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
 import { FullFooter } from '@/Components/Footer';
-import { confirmDialog } from '@/lib/dialog';
+import { confirmDialog, toast } from '@/lib/dialog';
 
 function formatSalary(amount, currency, period) {
     if (amount == null) return null;
@@ -61,17 +61,27 @@ function HireRow({ h }) {
     const badge = STATUS_BADGE[h.status] || STATUS_BADGE.pending;
     const salary = formatSalary(h.offered_salary, h.salary_currency, h.salary_period);
 
+    const visit = {
+        preserveScroll: true,
+        onError: errors => toast(Object.values(errors)[0], 'error'),
+        onSuccess: ({ props }) => props.flash.success && toast(props.flash.success, 'success'),
+        onFinish: () => setBusy(false),
+    };
+
     function doConfirm() {
         setBusy(true);
-        router.post(`/hires/${h.id}/confirm`, { share_salary: share }, {
-            preserveScroll: true, onFinish: () => setBusy(false),
-        });
+        router.post(`/hires/${h.id}/confirm`, { share_salary: share }, visit);
+    }
+
+    function changeSharing(share_salary) {
+        setBusy(true);
+        router.put(`/hires/${h.id}/sharing`, { share_salary }, visit);
     }
 
     async function doDecline() {
         if (!await confirmDialog('Mark this hire as not confirmed? The company will be notified and the application returns to “offered”.', { title: 'Decline hire', confirmText: 'Decline', danger: true })) return;
         setBusy(true);
-        router.post(`/hires/${h.id}/decline`, {}, { preserveScroll: true, onFinish: () => setBusy(false) });
+        router.post(`/hires/${h.id}/decline`, {}, visit);
     }
 
     return (
@@ -93,13 +103,7 @@ function HireRow({ h }) {
             {h.status === 'pending' && (
                 <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
                     {salary && (
-                        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'var(--text2)', cursor: 'pointer', marginBottom: 12 }}>
-                            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} style={{ marginTop: 3 }} />
-                            <span>
-                                Share this offer <strong>anonymously</strong> to help the community — it’s only ever shown
-                                as part of an aggregate (medians &amp; ranges), never on its own. You can’t be identified from it.
-                            </span>
-                        </label>
+                        <ShareSalary checked={share} onChange={setShare} />
                     )}
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                         <button type="button" className="btn btn-primary btn-sm pop-on-active" disabled={busy} onClick={doConfirm}>
@@ -112,11 +116,24 @@ function HireRow({ h }) {
                 </div>
             )}
 
-            {h.status === 'verified' && salary && h.salary_shared && (
-                <div style={{ marginTop: 10, fontSize: 12, color: 'var(--text3)' }}>
-                    ✅ Contributing anonymously to salary transparency. <Link href="/salaries" className="link-underline">View data →</Link>
+            {h.status === 'verified' && salary && (
+                <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                    <ShareSalary checked={h.salary_shared} disabled={busy} onChange={changeSharing} />
                 </div>
             )}
         </div>
+    );
+}
+
+/** The same box gives the consent and takes it back. */
+function ShareSalary({ checked, disabled, onChange }) {
+    return (
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'var(--text2)', cursor: 'pointer', marginBottom: 12 }}>
+            <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 3 }} />
+            <span>
+                Count my salary in the public <Link href="/salaries" className="link-underline">salary figures</Link>. They are rounded and need
+                at least 5 people, and your name is never shown. You can stop at any time.
+            </span>
+        </label>
     );
 }

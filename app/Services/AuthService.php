@@ -38,6 +38,8 @@ class AuthService
                 'company_website' => $data['company_website'] ?? null,
                 'industry' => $data['industry'] ?? null,
             ]));
+            // Otherwise a new company reads 0/100 until the nightly run.
+            app(ScoreService::class)->updateTrustScoreForUser($user);
         }
 
         if ($data['role'] === 'candidate') {

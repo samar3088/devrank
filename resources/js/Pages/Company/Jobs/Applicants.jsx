@@ -2,6 +2,8 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import CompanyLayout from '@/Layouts/CompanyLayout';
 import CountUp from '@/Components/CountUp';
+import { toast } from '@/lib/dialog';
+import { CURRENCIES } from '@/lib/jobOptions';
 
 const STATUS_LABELS = {
     applied: 'Applied',
@@ -79,7 +81,8 @@ export default function Applicants() {
                     <>
                         <div data-reveal-stagger="55">
                             {applicants.data.map((a) => (
-                                <ApplicantRow key={a.id} a={a} statuses={statuses} />
+                                // A new status starts the row afresh, so no half-filled box of the old one stays open.
+                                <ApplicantRow key={`${a.id}-${a.status}`} a={a} statuses={statuses} currency={job.salary_currency} />
                             ))}
                         </div>
                         <Pager links={applicants.links} />
@@ -116,7 +119,7 @@ function Pager({ links }) {
     );
 }
 
-function ApplicantRow({ a, statuses }) {
+function ApplicantRow({ a, statuses, currency }) {
     const { aiEnabled } = usePage().props;
     const c = a.candidate || {};
     const [open, setOpen] = useState(false);
@@ -128,6 +131,8 @@ function ApplicantRow({ a, statuses }) {
     const hire = a.hire;
     const isHired = a.status === 'hired' || (hire && hire.status !== 'declined');
     const isWithdrawn = a.status === 'withdrawn';
+    const isGone = !a.candidate;
+    const canMove = !isHired && !isWithdrawn && !isGone;
 
     function submit(newStatus, rejectionReason) {
         setSaving(true);
@@ -136,6 +141,7 @@ function ApplicantRow({ a, statuses }) {
             { status: newStatus, rejection_reason: rejectionReason ?? null },
             {
                 preserveScroll: true,
+                onError: (errors) => { setStatus(a.status); toast(Object.values(errors)[0], 'error'); },
                 onFinish: () => setSaving(false),
             }
         );
@@ -158,7 +164,7 @@ function ApplicantRow({ a, statuses }) {
 
             <div className="app-info">
                 <div className="app-name">
-                    <Link href={`/candidate/${c.id}`} className="link-underline">{c.name}</Link>
+                    {isGone ? <span style={{ color: 'var(--text3)' }}>Closed account</span> : <Link href={`/candidate/${c.id}`} className="link-underline">{c.name}</Link>}
                 </div>
                 <div className="app-meta">
                     {c.headline ? `${c.headline} · ` : ''}applied {a.applied_at}
@@ -202,10 +208,11 @@ function ApplicantRow({ a, statuses }) {
                     <span style={{ fontSize: 13, fontWeight: 700, color: (HIRE_BADGE[hire?.status] || HIRE_BADGE.pending).color, whiteSpace: 'nowrap' }}>
                         {(HIRE_BADGE[hire?.status] || HIRE_BADGE.pending).label}
                     </span>
-                ) : (
+                ) : canMove && (
                     <>
                         <select
                             id={`status-${a.id}`}
+                            aria-label={`Status of ${c.name}`}
                             className="form-input"
                             value={status}
                             onChange={onStatusChange}
@@ -216,9 +223,11 @@ function ApplicantRow({ a, statuses }) {
                                 <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
                             ))}
                         </select>
-                        <button type="button" className="btn-sm btn-primary-sm pop-on-active" onClick={() => setHireOpen((o) => !o)} title="Record a verified hire">
-                            🎉 Mark hired
-                        </button>
+                        {a.status !== 'rejected' && (
+                            <button type="button" className="btn-sm btn-primary-sm pop-on-active" onClick={() => setHireOpen((o) => !o)} title="Record a verified hire">
+                                🎉 Mark hired
+                            </button>
+                        )}
                     </>
                 )}
 
@@ -229,22 +238,23 @@ function ApplicantRow({ a, statuses }) {
                 )}
             </div>
 
-            {hireOpen && !isHired && (
-                <HireForm applicationId={a.id} candidateName={c.name} onDone={() => setHireOpen(false)} />
+            {hireOpen && canMove && (
+                <HireForm applicationId={a.id} candidateName={c.name} jobCurrency={currency} onDone={() => setHireOpen(false)} />
             )}
 
             {open && !hireOpen && (
                 <div style={{ flexBasis: '100%', marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
                     {a.cover_letter && (
-                        <p style={{ color: 'var(--text2)', fontSize: 14, lineHeight: 1.7, whiteSpace: 'pre-wrap', marginBottom: status === 'rejected' ? 16 : 0 }}>
+                        <p style={{ color: 'var(--text2)', fontSize: 14, lineHeight: 1.7, whiteSpace: 'pre-wrap', marginBottom: canMove && status === 'rejected' ? 16 : 0 }}>
                             {a.cover_letter}
                         </p>
                     )}
-                    {status === 'rejected' && (
+                    {canMove && status === 'rejected' && (
                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                             <div style={{ flex: 1, minWidth: 240 }}>
                                 <textarea
                                     id={`reason-${a.id}`}
+                                    aria-label="Rejection reason"
                                     className="form-input"
                                     placeholder="Rejection reason (shown to help the candidate improve) — required, min 10 characters"
                                     value={reason}
@@ -275,12 +285,13 @@ function ApplicantRow({ a, statuses }) {
     );
 }
 
-function HireForm({ applicationId, candidateName, onDone }) {
+function HireForm({ applicationId, candidateName, jobCurrency, onDone }) {
     const [salary, setSalary] = useState('');
-    const [currency, setCurrency] = useState('INR');
+    const [currency, setCurrency] = useState(jobCurrency || 'INR');
     const [period, setPeriod] = useState('yearly');
     const [startsOn, setStartsOn] = useState('');
     const [saving, setSaving] = useState(false);
+    const [errors, setErrors] = useState({});
 
     function submit() {
         setSaving(true);
@@ -295,6 +306,7 @@ function HireForm({ applicationId, candidateName, onDone }) {
             {
                 preserveScroll: true,
                 onSuccess: () => onDone?.(),
+                onError: setErrors,
                 onFinish: () => setSaving(false),
             }
         );
@@ -309,13 +321,14 @@ function HireForm({ applicationId, candidateName, onDone }) {
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                 <label style={{ fontSize: 12, color: 'var(--text3)' }}>
                     Offered salary
-                    <input type="number" min="0" className="form-input" value={salary} onChange={(e) => setSalary(e.target.value)}
+                    <input type="number" min="1" className="form-input" value={salary} onChange={(e) => setSalary(e.target.value)}
                         placeholder="e.g. 1800000" style={{ display: 'block', width: 160, marginTop: 4 }} />
                 </label>
                 <label style={{ fontSize: 12, color: 'var(--text3)' }}>
                     Currency
-                    <input type="text" maxLength={3} className="form-input" value={currency}
-                        onChange={(e) => setCurrency(e.target.value.toUpperCase())} style={{ display: 'block', width: 80, marginTop: 4 }} />
+                    <select className="form-input" value={currency} onChange={(e) => setCurrency(e.target.value)} style={{ display: 'block', width: 120, marginTop: 4 }}>
+                        {CURRENCIES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                    </select>
                 </label>
                 <label style={{ fontSize: 12, color: 'var(--text3)' }}>
                     Period
@@ -334,6 +347,7 @@ function HireForm({ applicationId, candidateName, onDone }) {
                 </button>
                 <button type="button" className="btn-sm btn-ghost" disabled={saving} onClick={() => onDone?.()}>Cancel</button>
             </div>
+            {Object.values(errors).map((message) => <div key={message} className="form-error" role="alert" style={{ marginTop: 8 }}>{message}</div>)}
         </div>
     );
 }

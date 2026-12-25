@@ -53,6 +53,20 @@ class NotificationService
     }
 
     /**
+     * The same notice for many people, written in batches so that the time does not
+     * grow with each person. No instant push: the bell picks it up on its next check.
+     */
+    public function notifyMany(iterable $userIds, string $type, string $title, ?string $body = null, ?string $url = null, ?string $icon = null): void
+    {
+        foreach (collect($userIds)->unique()->chunk(500) as $ids) {
+            UserNotification::insert($ids->map(fn ($id) => [
+                'user_id' => $id, 'type' => $type, 'title' => $title, 'body' => $body, 'url' => $url, 'icon' => $icon,
+                'created_at' => now(), 'updated_at' => now(),
+            ])->all());
+        }
+    }
+
+    /**
      * Notify every admin (super + sub). Used for moderation events so the admin
      * nav bell surfaces things that need a human — not just an empty bell.
      */

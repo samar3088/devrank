@@ -145,37 +145,6 @@
     flex-shrink: 0;
 }
 
-/* ── Benefits Grid ───────────────────────────────────────── */
-.benefits-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-.benefit-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-    padding: 16px;
-}
-
-.benefit-icon {
-    font-size: 18px;
-    margin-bottom: 6px;
-}
-
-.benefit-title {
-    font-weight: 600;
-    font-size: 14px;
-    margin-bottom: 2px;
-}
-
-.benefit-desc {
-    font-size: 12px;
-    color: var(--text3);
-}
-
-/* ── Interview Process ───────────────────────────────────── */
 /* ── Apply Sidebar ───────────────────────────────────────── */
 .apply-box {
     background: var(--surface);
@@ -367,8 +336,5 @@
     }
     .apply-box {
         position: static;
-    }
-    .benefits-grid {
-        grid-template-columns: 1fr;
     }
 }

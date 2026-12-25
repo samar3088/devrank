@@ -43,7 +43,8 @@ class SavedSearch extends Model
         }
         if (! empty($f['search'])) {
             $needle = mb_strtolower($f['search']);
-            $hay = mb_strtolower($job->title . ' ' . $job->description . ' ' . $job->location);
+            // The same fields as the search on the job board.
+            $hay = mb_strtolower(implode(' ', [$job->title, $job->description, $job->location, $job->company?->company_name, ...$job->tags->pluck('name')]));
             if (! str_contains($hay, $needle)) {
                 return false;
             }

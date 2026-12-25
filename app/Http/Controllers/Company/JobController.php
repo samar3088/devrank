@@ -10,12 +10,15 @@ use App\Services\HireService;
 use App\Services\JobService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class JobController extends Controller
 {
+    private const JOB_MESSAGES = ['tags.*.exists' => 'One of the chosen skills is no longer available. Please choose again.'];
+
     public function __construct(
         private JobService $jobService
     ) {}
@@ -25,18 +28,16 @@ class JobController extends Controller
      */
     public function index(Request $request)
     {
-        $jobs = $this->jobService->getCompanyJobs(
-            $request->user(),
-            $request->input('search'),
-            $request->input('status')
-        );
+        $search = is_string($request->input('search')) ? $request->input('search') : '';
+        $status = is_string($request->input('status')) ? $request->input('status') : 'all';
+        $jobs   = $this->jobService->getCompanyJobs($request->user(), $search, $status);
 
         return Inertia::render('Company/Jobs/Index', [
             'jobs' => $jobs,
             'monthlyPostsRemaining' => config('devrank.limits.monthly_job_posts') - $request->user()->monthly_job_posts,
             'filters' => [
-                'search' => $request->input('search', ''),
-                'status' => $request->input('status', 'all'),
+                'search' => $search,
+                'status' => $status,
             ],
         ]);
     }
@@ -59,22 +60,7 @@ class JobController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string', 'min:50'],
-            'requirements' => ['nullable', 'string'],
-            'benefits' => ['nullable', 'string'],
-            'job_type' => ['required', 'in:full-time,part-time,contract,freelance,internship'],
-            'work_mode' => ['required', 'in:remote,onsite,hybrid'],
-            'location' => ['nullable', 'string', 'max:255'],
-            'experience_level' => ['nullable', 'in:junior,mid,senior,lead,principal'],
-            'experience_range' => ['nullable', 'string', 'max:50'],
-            ...$this->salaryRules($request, true),
-            'salary_currency' => ['nullable', 'alpha:ascii', 'size:3'],
-            'salary_period' => ['nullable', 'in:yearly,monthly,hourly'],
-            'tags' => ['nullable', 'array', 'max:10'],
-            'tags.*' => ['integer', 'exists:tags,id'],
-        ]);
+        $validated = $request->validate($this->jobRules($request, true), self::JOB_MESSAGES);
 
         $result = $this->jobService->createJob($request->user(), $validated);
 
@@ -121,24 +107,21 @@ class JobController extends Controller
             abort(403);
         }
         
+        $rules = $this->jobRules($request, $request->input('status') === 'active');
+        if ($request->input('status') !== 'active') {
+            // What an older job already holds never stands in the way of taking it off the board.
+            foreach (['description', 'requirements', 'benefits', 'experience_level', 'salary_currency'] as $field) {
+                if ($request->input($field) === $job->$field) {
+                    $rules[$field] = ['nullable'];
+                }
+            }
+        }
+
         $validated = $request->validate([
-            'title'            => ['required', 'string', 'max:255'],
-            'description'      => ['required', 'string', 'min:30'],
-            'requirements'     => ['nullable', 'string'],
-            'benefits'         => ['nullable', 'string'],
-            'job_type'         => ['required', 'in:full-time,part-time,contract,freelance,internship'],
-            'work_mode'        => ['required', 'in:onsite,remote,hybrid'],
-            'location'         => ['nullable', 'string', 'max:255'],
-            'experience_level' => ['nullable', 'string', 'max:100'],
-            'experience_range' => ['nullable', 'string', 'max:100'],
-            ...$this->salaryRules($request, $request->input('status') === 'active'),
-            'salary_currency'  => ['nullable', 'alpha:ascii', 'size:3'],
-            'salary_period'    => ['nullable', 'in:yearly,monthly,hourly'],
+            ...$rules,
             // An expired job can be edited without opening it again.
             'status'           => ['required', Rule::in(['active', 'paused', 'closed', ...($job->status === 'expired' ? ['expired'] : [])])],
-            'tags'             => ['nullable', 'array', 'max:10'],
-            'tags.*'           => ['integer', 'exists:tags,id'],
-        ]);
+        ], self::JOB_MESSAGES);
         
         if ($validated['status'] === 'active' && $job->mustAnswerFirst()) {
             return back()->withErrors(['status' => 'Answer every waiting applicant first. Then you can set this job to Active again.']);
@@ -159,12 +142,26 @@ class JobController extends Controller
             ->with('success', 'Job updated successfully.');
     }
 
-    /** Every open job shows its pay. An older job without it can still be paused or closed. */
-    private function salaryRules(Request $request, bool $required): array
+    /** The same for posting and editing. An older job that lacks pay or has a short text can still be paused or closed. */
+    private function jobRules(Request $request, bool $open): array
     {
-        $needed = $required ? 'required' : 'nullable';
+        $needed = $open ? 'required' : 'nullable';
 
         return [
+            'title' => ['required', 'string', 'max:255'],
+            // The columns hold 65,535 bytes, and one character can take four.
+            'description' => ['required', 'string', Rule::when($open, 'min:50'), 'max:15000'],
+            'requirements' => ['nullable', 'string', 'max:10000'],
+            'benefits' => ['nullable', 'string', 'max:10000'],
+            'job_type' => ['required', 'in:full-time,part-time,contract,freelance,internship'],
+            'work_mode' => ['required', 'in:remote,onsite,hybrid'],
+            'location' => ['nullable', 'string', 'max:255'],
+            'experience_level' => ['nullable', Rule::in(JobListing::EXPERIENCE_LEVELS)],
+            'experience_range' => ['nullable', 'string', 'max:100'],
+            'salary_currency' => ['nullable', Rule::in(JobListing::CURRENCIES)],
+            'salary_period' => ['nullable', 'in:yearly,monthly,hourly'],
+            'tags' => ['nullable', 'array', 'max:10'],
+            'tags.*' => ['integer', Rule::exists('tags', 'id')->where('status', 'approved')],
             'salary_min' => [$needed, 'integer', 'between:1,1000000000'],
             'salary_max' => [$needed, 'integer', 'between:1,1000000000', Rule::when($request->filled('salary_min'), 'gte:salary_min')],
         ];
@@ -212,6 +209,7 @@ class JobController extends Controller
                 'location' => $job->location,
                 'job_type' => $job->job_type,
                 'closed_for_silence_at' => $job->closed_for_silence_at,
+                'salary_currency' => $job->salary_currency,
             ],
             'applicants'   => $applicants,
             'statuses'     => ['applied', 'reviewing', 'shortlisted', 'interview', 'offered', 'rejected'],
@@ -240,13 +238,36 @@ class JobController extends Controller
             'rejection_reason.min'         => 'Please give a rejection reason of at least 10 characters.',
         ]);
 
-        $this->jobService->updateApplicationStatus(
-            $application,
+        $refusal = $this->changeIfOpen($application, fn (JobApplication $current) => $this->jobService->updateApplicationStatus(
+            $current,
             $validated['status'],
             $validated['rejection_reason'] ?? null
-        );
+        ));
 
-        return back()->with('success', 'Applicant status updated.');
+        return $refusal ? back()->withErrors(['status' => $refusal]) : back()->with('success', 'Applicant status updated.');
+    }
+
+    /**
+     * Makes the change, or says why this application can no longer be changed. The row
+     * is locked and read again, because the candidate may withdraw in the same moment.
+     */
+    private function changeIfOpen(JobApplication $application, callable $change, bool $hiring = false): ?string
+    {
+        return DB::transaction(function () use ($application, $change, $hiring) {
+            $current = JobApplication::whereKey($application->id)->lockForUpdate()->firstOrFail();
+            $refusal = match (true) {
+                $current->candidate === null               => 'This person has closed their account.',
+                $current->status === 'withdrawn'           => 'This person withdrew their application.',
+                $current->isHired()                        => 'This person is marked as hired. Only they can say that it did not happen.',
+                $hiring && $current->status === 'rejected' => 'This person was rejected. Move them to another step first.',
+                default                                    => null,
+            };
+            if (! $refusal) {
+                $change($current);
+            }
+
+            return $refusal;
+        });
     }
 
     /** The résumé sent with an application, for the company that owns the job. */
@@ -272,14 +293,14 @@ class JobController extends Controller
         }
 
         $validated = $request->validate([
-            'offered_salary'  => ['nullable', 'integer', 'min:0', 'max:1000000000'],
-            'salary_currency' => ['nullable', 'string', 'size:3'],
+            'offered_salary'  => ['nullable', 'integer', 'between:1,1000000000'],
+            'salary_currency' => ['nullable', Rule::in(JobListing::CURRENCIES)],
             'salary_period'   => ['nullable', 'in:yearly,monthly'],
-            'starts_on'       => ['nullable', 'date'],
-        ]);
+            'starts_on'       => ['nullable', 'date', 'after:-2 years', 'before:+2 years'],
+        ], array_fill_keys(['starts_on.after', 'starts_on.before'], 'The start date must be within two years of today.'));
 
-        $hireService->recordHire($application, $validated);
+        $refusal = $this->changeIfOpen($application, fn (JobApplication $current) => $hireService->recordHire($current, $validated), hiring: true);
 
-        return back()->with('success', 'Hire recorded — the candidate has been asked to confirm.');
+        return $refusal ? back()->withErrors(['hire' => $refusal]) : back()->with('success', 'Hire recorded — the candidate has been asked to confirm.');
     }
 }

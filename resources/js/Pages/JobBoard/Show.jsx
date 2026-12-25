@@ -10,7 +10,7 @@ import CountUp from '@/Components/CountUp';
 import { FullFooter } from '@/Components/Footer';
 
 export default function JobShow() {
-    const { job, auth, hasApplied, canApply, isSaved, flash, shareable, documents, reply_days } = usePage().props;
+    const { job, isOpen, auth, hasApplied, canApply, applyLimit, isSaved, flash, shareable, documents, reply_days } = usePage().props;
 
     function getInitials(name) {
         if (!name) return '?';
@@ -34,6 +34,7 @@ export default function JobShow() {
     }
 
     const salary = formatSalary(job);
+    const companyName = job.company?.company_name ?? 'Closed account';
     const trustScore = job.company?.trust_score || 0;
     const stars = '★'.repeat(Math.round(trustScore / 20));
 
@@ -43,7 +44,7 @@ export default function JobShow() {
             <div className="job-detail-container">
                 {/* Breadcrumb */}
                 <div className="job-detail-breadcrumb">
-                    <Link href="/jobs">Jobs</Link> › <span>{job.company?.company_name}</span> › {job.title}
+                    <Link href="/jobs">Jobs</Link> › <span>{companyName}</span> › {job.title}
                 </div>
 
                 {/* Flash */}
@@ -58,7 +59,7 @@ export default function JobShow() {
                     </div>
                 )}
 
-                {job.status !== 'active' && (
+                {!isOpen && (
                     <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text2)', padding: '12px 18px', borderRadius: 'var(--r)', marginBottom: '16px', fontSize: '14px' }}>
                         This job is no longer open. You can see it because you applied.
                     </div>
@@ -72,9 +73,9 @@ export default function JobShow() {
                             <div className="job-hero-top">
                                 <div>
                                     <div className="job-hero-company">
-                                        <div className="job-hero-logo">{getInitials(job.company?.company_name)}</div>
+                                        <div className="job-hero-logo">{getInitials(companyName)}</div>
                                         <div>
-                                            <span className="job-hero-company-name">{job.company?.company_name}</span>
+                                            <span className="job-hero-company-name">{companyName}</span>
                                             <div className="job-hero-badges">
                                                 {trustScore >= 80 && <span className="badge badge-amber">🏅 Transparent</span>}
                                                 {trustScore >= 70 && <span className="badge badge-cyan">✅ Trusted Hirer</span>}
@@ -102,7 +103,7 @@ export default function JobShow() {
                         </div>
 
                         {job.description && (
-                            <div className="section-block"><h4>About the Role</h4><p>{job.description}</p></div>
+                            <div className="section-block"><h4>About the Role</h4><p style={{ whiteSpace: 'pre-line' }}>{job.description}</p></div>
                         )}
                         {job.requirements && (
                             <div className="section-block"><h4>Requirements</h4>{renderLines(job.requirements)}</div>
@@ -121,23 +122,23 @@ export default function JobShow() {
                                 ✅ You've already applied
                                 <Link href="/my-applications" style={{ display: 'block', marginTop: 4, fontSize: 13, color: 'inherit', textDecoration: 'underline' }}>See where it stands</Link>
                             </div>
-                        ) : auth?.user && !auth.user.roles?.includes('company') ? (
-                            <ApplyForm jobId={job.id} canApply={canApply} shareable={shareable} documents={documents} />
-                        ) : auth?.user?.roles?.includes('company') ? (
+                        ) : auth?.user?.roles?.includes('candidate') ? (
+                            <ApplyForm jobId={job.id} canApply={canApply} applyLimit={applyLimit} shareable={shareable} documents={documents} />
+                        ) : auth?.user ? (
                             <div style={{ textAlign: 'center', padding: '12px', color: 'var(--text3)', fontSize: '13px' }}>
-                                Companies cannot apply to jobs.
+                                Only candidates can apply to jobs.
                             </div>
                         ) : (
                             <Link href="/account" className="apply-btn-full">Log In to Apply</Link>
                         )}
 
-                        {job.status === 'active' && auth?.user?.roles?.includes('candidate') && (
+                        {isOpen && auth?.user?.roles?.includes('candidate') && (
                             <SaveJobButton jobId={job.id} saved={isSaved} className="save-btn-full" />
                         )}
                         <hr className="apply-divider" />
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            <div className="apply-stat-row"><span className="apply-stat-label">Deadline</span><span className="apply-stat-value">{job.status === 'active' ? daysLeft(job.expires_at) : 'Closed'}</span></div>
+                            <div className="apply-stat-row"><span className="apply-stat-label">Deadline</span><span className="apply-stat-value">{isOpen ? daysLeft(job.expires_at) : 'Closed'}</span></div>
                             <div className="apply-stat-row"><span className="apply-stat-label">Applicants</span><span className="apply-stat-value"><CountUp end={job.applications_count} /></span></div>
                             <div className="apply-stat-row"><span className="apply-stat-label">Reply time</span><span className="apply-stat-value">{replyTime(reply_days)}</span></div>
                             <div className="apply-stat-row"><span className="apply-stat-label">Work Mode</span><span className="apply-stat-value">{job.work_mode}</span></div>
@@ -177,7 +178,7 @@ const SHARE_FIELDS = [
     { key: 'linkedin', label: 'LinkedIn' },
 ];
 
-function ApplyForm({ jobId, canApply, shareable, documents }) {
+function ApplyForm({ jobId, canApply, applyLimit, shareable, documents }) {
     // Only offer the contact fields the candidate actually has on their profile.
     const shareOptions = SHARE_FIELDS.filter(f => shareable?.[f.key]);
     const [resumeName, setResumeName] = useState('');
@@ -224,7 +225,7 @@ function ApplyForm({ jobId, canApply, shareable, documents }) {
     if (!canApply) {
         return (
             <div style={{ background: 'var(--champagne-soft)', border: '1px solid var(--champagne-border)', color: 'var(--champagne)', padding: '12px', borderRadius: 'var(--r)', textAlign: 'center', fontSize: '13px', marginBottom: '10px' }}>
-                ⚠️ Monthly application limit reached (5/5)
+                {`⚠️ You have used all ${applyLimit} applications for this month.`}
             </div>
         );
     }
