@@ -238,6 +238,10 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - The archive carries `vendor/vendor.sha256`; `verify.sh` checks every package file against it.
 - **npm drops `@floating-ui/dom` from `package-lock.json`** on `npm uninstall`, `install` and `audit fix`, though the text editor's menus need it. After such a command run `npm ls --all`; if it says "missing", put that entry back from git and run `npm ci`.
 
+## Full database on the shared host (25 Dec 2026)
+- The live MySQL server is shared and often full (error 1040, limit 150 for all sites together). `App\Database\PatientMySqlConnector` waits 0.1, 0.3 and 0.6 s and tries again, once per page. Only error 1040; every other connection problem is reported at once.
+- `tests/Support/busy-mysql.php <port> <refusals> [every]` stands in front of the local MySQL and refuses connections, for testing (`DB_PORT=<port>`).
+
 ## After every module (Samar, 23 Dec 2026)
 Before a module is called done: remove proven dead code, check queries on a copy with thousands of rows (`EXPLAIN`, query count flat as rows grow), then run the whole test suite again. Unused files and packages are listed for Samar's pick first.
 
