@@ -29,7 +29,7 @@ Four parallel audits (security+DPDP+performance, manual-QA bug hunt, comms/expor
 
 **Tables:** company Applicants view is now server-side paginated (was the only list shipping all rows); everything else was already `->paginate()`d.
 
-**Deps:** monaco/`dompurify` advisory resolved via an npm `override` (`dompurify@3.4.15`) → **0 npm vulnerabilities**. `maatwebsite/excel`, `dompdf`, `yajra/datatables` remain installed but unused (candidates for pruning).
+**Deps:** monaco/`dompurify` advisory resolved via an npm `override` (`dompurify@3.4.15`) → **0 npm vulnerabilities**. `maatwebsite/excel`, `dompdf`, `yajra/datatables` and `axios` were removed on 25 Dec 2026 (unused).
 
 ## Core platform modules
 

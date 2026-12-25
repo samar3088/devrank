@@ -5,9 +5,9 @@ A developer ranking & hiring platform. Developers build a public track record
 talent, admins moderate. **Laravel 12 + Inertia.js + React 19**, MySQL.
 
 ## Stack & architecture
-- **Backend:** Laravel 12 (**12.70.1**, PHP **8.3**). Thin controllers → **fat services** in `app/Services/*`. One `*Service` per domain.
+- **Backend:** Laravel 12 (**12.78.0**, PHP **8.3**). Thin controllers → **fat services** in `app/Services/*`. One `*Service` per domain.
 - **Frontend:** Inertia + React 19 in `resources/js/Pages/*`, layouts in `resources/js/Layouts/*`, shared bits in `resources/js/Components/*`. Vite build. `@/` alias → `resources/js`.
-- **Auth/roles:** Spatie laravel-permission. Monaco editor for quiz code. Recharts for admin analytics. barryvdh/dompdf, maatwebsite/excel, yajra/datatables installed.
+- **Auth/roles:** Spatie laravel-permission. Monaco editor for quiz code. Recharts for admin analytics. PDF, Excel, DataTables and axios packages were unused and removed on 25 Dec 2026.
 - **Styling:** design tokens + global classes live in `resources/css/app.css`; page CSS in `resources/css/pages/*` (imported by app.css). Dark theme.
 - **Full feature/role spec:** [`docs/FUNCTIONALITY.md`](docs/FUNCTIONALITY.md) — what every role can do, reconstructed from the code.
 
@@ -232,6 +232,11 @@ A small, reusable, **reduced-motion-safe** system powers all page animation — 
 - **Built files are cached for good** by the rule in `public/.htaccess`.
 - **Open a notice with `openNotice()`** (`lib/notices.js`): it does not wait for "read" to be saved.
 - **Links inside the site use `<Link>`**, never `<a href="/...">` (downloads excepted; `npm run test:pages` checks it).
+
+## Changing packages (module 6, 25 Dec 2026)
+- **`vendor/` is swapped as a whole on the server, never unpacked over the old one**, and `rm -f bootstrap/cache/*.php` comes before any `php artisan` command: those files name the installed packages, and a removed one stops the site and artisan (seen in the rehearsal). Then `package:discover`, `config:cache`, `route:cache`, `view:cache`.
+- The archive carries `vendor/vendor.sha256`; `verify.sh` checks every package file against it.
+- **npm drops `@floating-ui/dom` from `package-lock.json`** on `npm uninstall`, `install` and `audit fix`, though the text editor's menus need it. After such a command run `npm ls --all`; if it says "missing", put that entry back from git and run `npm ci`.
 
 ## After every module (Samar, 23 Dec 2026)
 Before a module is called done: remove proven dead code, check queries on a copy with thousands of rows (`EXPLAIN`, query count flat as rows grow), then run the whole test suite again. Unused files and packages are listed for Samar's pick first.
