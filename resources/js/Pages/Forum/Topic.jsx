@@ -3,16 +3,37 @@ import { useState, lazy, Suspense } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
 import LoadingButton from '@/Components/LoadingButton';
 import { FullFooter } from '@/Components/Footer';
-import { confirmDialog, toast, copyToClipboard } from '@/lib/dialog';
+import { confirmDialog, promptDialog, toast, copyToClipboard } from '@/lib/dialog';
 
 const RichTextEditor = lazy(() => import('@/Components/RichTextEditor'));
 const editorFallback = <div style={{ padding: 16, color: 'var(--text3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)' }}>Loading editor…</div>;
 
+/** The author's name, linked to the profile while the account exists. */
+function Author({ id, user, style }) {
+    return user
+        ? <Link href={`/candidate/${id}`} style={{ textDecoration: 'none', fontWeight: 600, ...style }}>{user.name}</Link>
+        : <span style={{ fontWeight: 600 }}>Closed account</span>;
+}
+
+/** Tells the admins about a question or an answer. */
+function ReportButton({ url }) {
+    async function report() {
+        const reason = await promptDialog('What is wrong with it? Only the admins see this.', '', { title: 'Report', placeholder: 'For example: spam, rude, not a real answer', confirmText: 'Send' });
+        if (reason === null) return;
+        if (!reason.trim()) return toast('Please say what is wrong with it.', 'error');
+        router.post(url, { reason: reason.trim().slice(0, 500) }, { preserveScroll: true, onSuccess: () => toast('Thank you. An admin will look at it.') });
+    }
+
+    return <button type="button" className="forum-small-btn" onClick={report}>Report</button>;
+}
+
 export default function ForumTopic() {
-    const { topic, replies, auth, flash } = usePage().props;
+    const { topic, replies, canDelete, auth, flash } = usePage().props;
     const user       = auth?.user;
     const isGuest    = !user;
     const isCandidate = user?.roles?.includes('candidate');
+    const isCompany  = user?.roles?.includes('company');
+    const isAdmin    = !!user && !isCandidate && !isCompany;
     const isTopicOwner = user?.id === topic.user_id;
 
     const replyForm = useForm({ body: '' });
@@ -77,26 +98,23 @@ export default function ForumTopic() {
                         <div className="topic-header-card" data-reveal>
                             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
                                 <h1 className="topic-title">{topic.title}</h1>
-                                {isTopicOwner && (
-                                    <button
-                                        onClick={deleteTopic}
-                                        style={{ flexShrink: 0, background: 'none', border: '1px solid var(--coral)', color: 'var(--coral)', borderRadius: 'var(--r)', padding: '5px 12px', fontSize: 12, cursor: 'pointer' }}
-                                    >
-                                        Delete Topic
-                                    </button>
-                                )}
+                                <div style={{ display: 'flex', gap: 8, flexShrink: 0, alignItems: 'center' }}>
+                                    {topic.status === 'moderated' && <span className="admin-badge admin-badge-red">hidden, only admins see this</span>}
+                                    {isTopicOwner && isCandidate && <Link href={`/forum/${topic.id}/edit`} className="forum-small-btn">Edit</Link>}
+                                    {canDelete && <button type="button" className="forum-small-btn danger" onClick={deleteTopic}>Delete Topic</button>}
+                                    {isAdmin && <Link href={`/admin/topics?search=${encodeURIComponent(topic.title)}`} className="forum-small-btn">Manage question</Link>}
+                                    {user && !isAdmin && !isTopicOwner && <ReportButton url={`/forum/${topic.id}/report`} />}
+                                </div>
                             </div>
 
                             {/* Meta row */}
                             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginBottom: 16, fontSize: 13, color: 'var(--text3)' }}>
                                 <span>
-                                    <Link href={`/candidate/${topic.user_id}`} style={{ color: 'var(--violet-bright)', fontWeight: 600, textDecoration: 'none' }}>
-                                        {topic.user?.name}
-                                    </Link>
+                                    <Author id={topic.user_id} user={topic.user} style={{ color: 'var(--violet-bright)' }} />
                                 </span>
-                                <span>📅 {formatDate(topic.created_at)}</span>
+                                <span>📅 {formatDate(topic.created_at)}{topic.edited_at && ' (edited)'}</span>
                                 <span>👁 {topic.views_count?.toLocaleString()} views</span>
-                                <span>💬 {topic.replies_count} answers</span>
+                                <span>💬 {replies.total} {replies.total === 1 ? 'answer' : 'answers'}</span>
                                 {topic.is_pinned && <span className="badge badge-amber">📌 Pinned</span>}
                                 {topic.is_hot   && <span className="badge badge-cyan">🔥 Hot</span>}
                                 {topic.status === 'closed' && <span className="badge" style={{ background: 'color-mix(in srgb, var(--text3) 15%, transparent)', color: 'var(--text3)' }}>🔒 Closed</span>}
@@ -121,23 +139,38 @@ export default function ForumTopic() {
 
                         {/* ── Answers ───────────────────────────────────── */}
                         <div style={{ marginBottom: 8, fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--text3)' }}>
-                            {replies.length} {replies.length === 1 ? 'Answer' : 'Answers'}
+                            {replies.total} {replies.total === 1 ? 'Answer' : 'Answers'}
                         </div>
 
                         <div data-reveal-stagger="60">
-                            {replies.map(reply => (
+                            {replies.data.map(reply => (
                                 <ReplyCard
                                     key={reply.id}
                                     reply={reply}
                                     topic={topic}
                                     authUser={user}
                                     isCandidate={isCandidate}
+                                    isCompany={isCompany}
+                                    isAdmin={isAdmin}
                                     isTopicOwner={isTopicOwner}
                                     getInitials={getInitials}
                                     formatDate={formatDate}
                                 />
                             ))}
                         </div>
+
+                        {replies.last_page > 1 && (
+                            <div className="forum-pagination">
+                                {replies.links.map((link, i) => (
+                                    <Link
+                                        key={i}
+                                        href={link.url || '#'}
+                                        className={`page-btn ${link.active ? 'active' : ''} ${!link.url ? 'disabled' : ''}`}
+                                        dangerouslySetInnerHTML={{ __html: link.label }}
+                                    />
+                                ))}
+                            </div>
+                        )}
 
                         {/* ── Reply Form ────────────────────────────────── */}
                         {isGuest && (
@@ -147,7 +180,7 @@ export default function ForumTopic() {
                             </div>
                         )}
 
-                        {user && !isCandidate && (
+                        {isCompany && (
                             <div className="login-prompt">
                                 <p style={{ color: 'var(--text3)' }}>🔒 Company accounts cannot post forum answers.</p>
                             </div>
@@ -191,7 +224,7 @@ export default function ForumTopic() {
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14 }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <span style={{ color: 'var(--text3)' }}>Answers</span>
-                                    <strong>{topic.replies_count}</strong>
+                                    <strong>{replies.total}</strong>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <span style={{ color: 'var(--text3)' }}>Views</span>
@@ -252,15 +285,16 @@ export default function ForumTopic() {
                     </div>
                 </div>
 
-                <FullFooter />
             </div>
+            <FullFooter />
         </MainLayout>
     );
 }
 
 /* ── Reply Card ─────────────────────────────────────────────────── */
-function ReplyCard({ reply, topic, authUser, isCandidate, isTopicOwner, getInitials, formatDate }) {
+function ReplyCard({ reply, topic, authUser, isCandidate, isCompany, isAdmin, isTopicOwner, getInitials, formatDate }) {
     const [editing, setEditing]  = useState(false);
+    const [busy, setBusy] = useState(false);   // one press at a time
     const isOwner = authUser?.id === reply.user_id;
 
     const editForm = useForm({ body: reply.body });
@@ -279,15 +313,25 @@ function ReplyCard({ reply, topic, authUser, isCandidate, isTopicOwner, getIniti
     }
 
     function toggleLike() {
-        router.post(`/forum/reply/${reply.id}/like`, {}, { preserveScroll: true });
+        send(`/forum/reply/${reply.id}/like`);
     }
 
     function acceptAnswer() {
-        router.post(`/forum/${topic.id}/accept/${reply.id}`, {}, { preserveScroll: true });
+        send(`/forum/${topic.id}/accept/${reply.id}`);
+    }
+
+    async function hideAnswer() {
+        if (!await confirmDialog('Hide this answer? Its points are taken back until you restore it.', { title: 'Hide answer', confirmText: 'Hide', danger: true })) return;
+        send(`/admin/moderation/${reply.id}`, { action: 'hide' });
+    }
+
+    function send(url, data = {}) {
+        setBusy(true);
+        router.post(url, data, { preserveScroll: true, onFinish: () => setBusy(false) });
     }
 
     return (
-        <div className={`answer-card hover-lift${reply.is_accepted ? ' answer-accepted' : ''}`} data-reveal="fade" style={{ marginBottom: 16 }}>
+        <div id={`answer-${reply.id}`} className={`answer-card hover-lift${reply.is_accepted ? ' answer-accepted' : ''}`} data-reveal="fade" style={{ marginBottom: 16 }}>
 
             {reply.is_accepted && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--emerald)', fontSize: 13, fontWeight: 700, marginBottom: 12 }}>
@@ -302,12 +346,10 @@ function ReplyCard({ reply, topic, authUser, isCandidate, isTopicOwner, getIniti
                         {getInitials(reply.user?.name)}
                     </div>
                     <div>
-                        <Link href={`/candidate/${reply.user_id}`} style={{ fontWeight: 600, fontSize: 14, textDecoration: 'none', color: 'var(--text)' }}>
-                            {reply.user?.name}
-                        </Link>
+                        <Author id={reply.user_id} user={reply.user} style={{ fontSize: 14, color: 'var(--text)' }} />
                         <div style={{ fontSize: 11, color: 'var(--text3)' }}>
-                            {reply.user?.total_rank_score?.toLocaleString()} pts · {formatDate(reply.created_at)}
-                            {reply.updated_at !== reply.created_at && <span style={{ marginLeft: 6 }}>(edited)</span>}
+                            {reply.user && `${reply.user.total_rank_score?.toLocaleString()} pts · `}{formatDate(reply.created_at)}
+                            {reply.edited_at && <span style={{ marginLeft: 6 }}>(edited)</span>}
                         </div>
                     </div>
                 </div>
@@ -316,24 +358,17 @@ function ReplyCard({ reply, topic, authUser, isCandidate, isTopicOwner, getIniti
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {isOwner && !editing && (
                         <>
-                            <button
-                                onClick={() => setEditing(true)}
-                                style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text3)', borderRadius: 'var(--r)', padding: '4px 10px', fontSize: 12, cursor: 'pointer' }}
-                            >
-                                Edit
-                            </button>
-                            <button
-                                onClick={deleteReply}
-                                style={{ background: 'none', border: '1px solid var(--coral)', color: 'var(--coral)', borderRadius: 'var(--r)', padding: '4px 10px', fontSize: 12, cursor: 'pointer' }}
-                            >
-                                Delete
-                            </button>
+                            <button type="button" className="forum-small-btn" onClick={() => setEditing(true)}>Edit</button>
+                            <button type="button" className="forum-small-btn danger" onClick={deleteReply}>Delete</button>
                         </>
                     )}
+                    {isAdmin && <button type="button" className="forum-small-btn danger" disabled={busy} onClick={hideAnswer}>Hide</button>}
+                    {authUser && !isAdmin && !isOwner && <ReportButton url={`/forum/reply/${reply.id}/report`} />}
                     {/* Accept button: only topic owner (candidate) can accept, not on their own reply */}
                     {isTopicOwner && !isOwner && isCandidate && (
                         <button
                             onClick={acceptAnswer}
+                            disabled={busy}
                             style={{
                                 background: reply.is_accepted ? 'color-mix(in srgb, var(--emerald) 15%, transparent)' : 'none',
                                 border: `1px solid ${reply.is_accepted ? 'var(--emerald)' : 'var(--border)'}`,
@@ -385,7 +420,9 @@ function ReplyCard({ reply, topic, authUser, isCandidate, isTopicOwner, getIniti
                 <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 12 }}>
                     <button
                         onClick={toggleLike}
-                        disabled={!isCandidate}
+                        disabled={!isCandidate || busy}
+                        aria-pressed={!!reply.is_liked}
+                        aria-label={`Like this answer, ${reply.likes_count} likes`}
                         className="pop-on-active"
                         style={{
                             display: 'flex',
@@ -405,7 +442,7 @@ function ReplyCard({ reply, topic, authUser, isCandidate, isTopicOwner, getIniti
                     >
                         ▲ {reply.likes_count}
                     </button>
-                    {!isCandidate && authUser && (
+                    {isCompany && (
                         <span style={{ fontSize: 12, color: 'var(--text3)' }}>Companies cannot like answers</span>
                     )}
                 </div>

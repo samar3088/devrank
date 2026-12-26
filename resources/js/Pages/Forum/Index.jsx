@@ -1,4 +1,3 @@
-import '../../../css/pages/forum.css';
 import { Head, Link, usePage, router } from '@inertiajs/react';
 import { useState } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
@@ -18,7 +17,7 @@ export default function ForumIndex() {
     const [search, setSearch] = useState(filters?.search || '');
     const selectedFilters = filters?.filters || [];
     const user = auth?.user;
-    const isCompany = user?.roles?.includes('company');
+    const isCandidate = user?.roles?.includes('candidate');
 
     const hasFilters = !!(filters?.search || filters?.category || filters?.tag || selectedFilters.length > 0);
 
@@ -84,7 +83,7 @@ export default function ForumIndex() {
                             <h1>Developer Forum</h1>
                             <p>Ask a question or answer one. Helpful answers build your rank.</p>
                         </div>
-                        {user && !isCompany && (
+                        {isCandidate && (
                             <Link href="/forum/create" className="btn-sm btn-primary-sm" style={{ padding: '10px 20px', fontSize: '14px' }}>+ New Topic</Link>
                         )}
                     </div>
@@ -111,6 +110,7 @@ export default function ForumIndex() {
                             type="text"
                             className="forum-search-input"
                             placeholder="🔍  Search topics…"
+                            aria-label="Search topics"
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                         />
@@ -161,7 +161,7 @@ export default function ForumIndex() {
                                         <div className="topic-meta">
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                 <div className="avatar-sm">{getInitials(topic.user?.name)}</div>
-                                                <strong style={{ color: 'var(--text2)' }}>{topic.user?.name}</strong>
+                                                <strong style={{ color: 'var(--text2)' }}>{topic.user?.name ?? 'Closed account'}</strong>
                                             </div>
                                             <span>{timeAgo(topic.created_at)}</span>
                                             {topic.tags && topic.tags.length > 0 && (
@@ -212,7 +212,8 @@ export default function ForumIndex() {
                         <div className="sidebar-card" data-reveal="fade">
                             <h4>Categories</h4>
                             <div className="category-list">
-                                <div
+                                <button
+                                    type="button"
                                     className={`category-item ${!filters?.category ? 'active' : ''}`}
                                     onClick={() => handleCategory('')}
                                 >
@@ -220,16 +221,17 @@ export default function ForumIndex() {
                                     <span className="category-count">
                                         {categories.reduce((sum, c) => sum + (c.topics_count || 0), 0)}
                                     </span>
-                                </div>
+                                </button>
                                 {categories.map(cat => (
-                                    <div
+                                    <button
                                         key={cat.id}
-                                        className={`category-item ${parseInt(filters?.category) === cat.id ? 'active' : ''}`}
+                                        type="button"
+                                        className={`category-item ${filters?.category === cat.id ? 'active' : ''}`}
                                         onClick={() => handleCategory(cat.id)}
                                     >
                                         {cat.icon} {cat.name}
                                         <span className="category-count">{cat.topics_count || 0}</span>
-                                    </div>
+                                    </button>
                                 ))}
                             </div>
                         </div>
@@ -273,8 +275,8 @@ export default function ForumIndex() {
                     </div>
                 </div>
 
-                <FullFooter />
             </div>
+            <FullFooter />
         </MainLayout>
     );
 }

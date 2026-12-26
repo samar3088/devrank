@@ -24,11 +24,14 @@ async function uploadImage(file) {
     return data.url;
 }
 
+// The server keeps only pictures uploaded here, so a pasted one from another site is left out at once.
+const OwnImage = Image.extend({ parseHTML: () => [{ tag: 'img[src*="/storage/forum-images/"]' }] });
+
 /**
  * TipTap-based rich text editor. Emits sanitised-on-save HTML via onChange.
  * The server (HtmlSanitizer) is the security boundary — this is UX only.
  */
-export default function RichTextEditor({ value = '', onChange, placeholder = 'Write your answer…' }) {
+export default function RichTextEditor({ value = '', onChange, placeholder = 'Write your answer…', label = 'Your answer' }) {
     const fileInput = useRef(null);
     const [uploading, setUploading] = useState(false);
     const [uploadError, setUploadError] = useState('');
@@ -38,19 +41,19 @@ export default function RichTextEditor({ value = '', onChange, placeholder = 'Wr
 
     const editor = useEditor({
         extensions: [
-            StarterKit.configure({ heading: { levels: [2, 3] } }),
-            Image.configure({ inline: false, HTMLAttributes: { class: 'rt-img' } }),
+            StarterKit.configure({ heading: { levels: [2, 3] }, link: false }),   // its own link tool is set up below
+            OwnImage.configure({ inline: false, HTMLAttributes: { class: 'rt-img' } }),
             Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: 'nofollow noopener', target: '_blank' } }),
             Placeholder.configure({ placeholder }),
         ],
         content: value,
         onUpdate: ({ editor }) => {
-            const html = editor.getText().trim() === '' ? '' : editor.getHTML();
+            const html = editor.isEmpty ? '' : editor.getHTML();
             lastEmitted.current = html;
             onChange?.(html);
         },
         editorProps: {
-            attributes: { class: 'rt-surface', 'aria-label': 'Rich text editor' },
+            attributes: { class: 'rt-surface', 'aria-label': label },
         },
     });
 

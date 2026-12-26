@@ -39,8 +39,6 @@ class HtmlSanitizer
         $config->set('HTML.Nofollow', true);          // rel="nofollow" on links
         $config->set('Attr.AllowedFrameTargets', ['_blank']);
 
-        // Only allow images we host (relative /storage/...) or absolute http(s).
-        $config->set('URI.DisableExternalResources', false);
         $config->set('AutoFormat.RemoveEmpty', true);
         $config->set('AutoFormat.AutoParagraph', false);
 
@@ -60,14 +58,22 @@ class HtmlSanitizer
             return '';
         }
 
-        return $this->purifier->purify($html);
+        return $this->ownPicturesOnly($this->purifier->purify($html));
     }
 
-    /**
-     * Plain-text length of the content (tags stripped), for validation.
-     */
-    public function textLength(?string $html): int
+    /** A picture on another site would tell that site who reads the post, so only uploaded ones stay. */
+    private function ownPicturesOnly(string $html): string
     {
-        return mb_strlen(trim(strip_tags((string) $html)));
+        $own = '#src="(' . preg_quote(rtrim((string) config('app.url'), '/'), '#') . ')?/storage/forum-images/[\w.-]+"#';
+
+        return preg_replace_callback('/<img\b[^>]*>/', fn ($m) => preg_match($own, $m[0]) ? $m[0] : '', $html);
+    }
+
+    /** Characters a reader can see: no tags, and blanks (also &nbsp; and invisible ones) count once. */
+    public function textLength(string $html): int
+    {
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return mb_strlen(trim(preg_replace('/[\p{Z}\p{C}]+/u', ' ', $text)));
     }
 }

@@ -6,21 +6,20 @@ import LoadingButton from '@/Components/LoadingButton';
 const RichTextEditor = lazy(() => import('@/Components/RichTextEditor'));
 
 export default function CreateTopic() {
-    const { categories, tags } = usePage().props;
+    const { categories, tags, topic } = usePage().props;   // topic: only when changing a question
     const [tagSearch, setTagSearch] = useState('');
 
     const form = useForm({
-        title: '',
-        body: '',
-        category_id: '',
-        tags: [],
+        title: topic?.title ?? '',
+        body: topic?.body ?? '',
+        category_id: topic?.category_id ?? '',
+        tags: topic?.tags ?? [],
     });
 
     function handleSubmit(e) {
         e.preventDefault();
-        form.post('/forum', {
-            onError: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
-        });
+        const options = { onError: () => window.scrollTo({ top: 0, behavior: 'smooth' }) };
+        topic ? form.put(`/forum/${topic.id}`, options) : form.post('/forum', options);
     }
 
     function toggleTag(tagId) {
@@ -44,16 +43,16 @@ export default function CreateTopic() {
 
     return (
         <MainLayout>
-            <Head title="Create Topic" />
+            <Head title={topic ? 'Edit question' : 'Create Topic'} />
             <div className="container" style={{ paddingTop: 36, paddingBottom: 80 }}>
 
                 {/* Page Header */}
                 <div data-reveal style={{ marginBottom: 32 }}>
                     <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 12 }}>
                         <Link href="/forum" style={{ color: 'var(--text3)', textDecoration: 'none' }}>Forum</Link>
-                        {' '} › Create Topic
+                        {' '} › {topic ? 'Edit question' : 'Create Topic'}
                     </div>
-                    <h1 style={{ marginBottom: 6 }}>Ask a Question</h1>
+                    <h1 style={{ marginBottom: 6 }}>{topic ? 'Edit your question' : 'Ask a Question'}</h1>
                     <p style={{ color: 'var(--text3)', fontSize: 14 }}>
                         Share your question with the DevRank community. Be specific and include relevant details.
                     </p>
@@ -77,16 +76,17 @@ export default function CreateTopic() {
                 <div className="layout-sidebar-right" style={{ gap: 24 }}>
 
                     {/* ── Left: Main Form ─────────────────────────────── */}
-                    <form onSubmit={handleSubmit}>
+                    <form id="topic-form" onSubmit={handleSubmit}>
 
                         {/* Title */}
                         <div className="job-form-section" data-reveal="fade">
                             <div className="job-form-section-title">Topic Title</div>
                             <div className="form-group" style={{ marginBottom: 0 }}>
-                                <label className="form-label">
+                                <label className="form-label" htmlFor="topic-title">
                                     Title <span style={{ color: 'var(--coral)' }}>*</span>
                                 </label>
                                 <input
+                                    id="topic-title"
                                     type="text"
                                     className={`form-input${form.errors.title ? ' is-error' : ''}`}
                                     placeholder="e.g. How to optimise React re-renders in a large list?"
@@ -108,14 +108,15 @@ export default function CreateTopic() {
                         <div className="job-form-section" data-reveal="fade">
                             <div className="job-form-section-title">Category</div>
                             <div className="form-group" style={{ marginBottom: 0 }}>
-                                <label className="form-label">
+                                <div className="form-label" id="topic-category">
                                     Select a Category <span style={{ color: 'var(--coral)' }}>*</span>
-                                </label>
-                                <div className="grid-2" style={{ gap: 10 }}>
+                                </div>
+                                <div className="grid-2" role="group" aria-labelledby="topic-category" style={{ gap: 10 }}>
                                     {categories.map(cat => (
                                         <button
                                             key={cat.id}
                                             type="button"
+                                            aria-pressed={form.data.category_id === cat.id}
                                             onClick={() => form.setData('category_id', cat.id)}
                                             style={{
                                                 display: 'flex',
@@ -153,9 +154,9 @@ export default function CreateTopic() {
                         <div className="job-form-section" data-reveal="fade">
                             <div className="job-form-section-title">Your Question</div>
                             <div className="form-group" style={{ marginBottom: 0 }}>
-                                <label className="form-label">
+                                <div className="form-label">
                                     Description <span style={{ color: 'var(--coral)' }}>*</span>
-                                </label>
+                                </div>
                                 {/* Writing tips */}
                                 <div style={{
                                     background: 'color-mix(in srgb, var(--cyan) 6%, transparent)',
@@ -171,6 +172,7 @@ export default function CreateTopic() {
                                 </div>
                                 <Suspense fallback={<div style={{ padding: 16, color: 'var(--text3)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)' }}>Loading editor…</div>}>
                                     <RichTextEditor
+                                        label="Description"
                                         value={form.data.body}
                                         onChange={html => form.setData('body', html)}
                                         placeholder="Describe your question — what you tried, what you expected, and what actually happened. Add code blocks or images with the toolbar."
@@ -184,25 +186,10 @@ export default function CreateTopic() {
                                 </div>
                             </div>
                         </div>
-
-                        {/* Submit */}
-                        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                            <LoadingButton
-                                type="submit"
-                                className="btn btn-primary pop-on-active"
-                                loading={form.processing}
-                                style={{ padding: '12px 28px', fontSize: 15 }}
-                            >
-                                Post Question
-                            </LoadingButton>
-                            <Link href="/forum" className="btn btn-ghost">
-                                Cancel
-                            </Link>
-                        </div>
                     </form>
 
                     {/* ── Right: Tag Picker Sidebar ───────────────────── */}
-                    <div style={{ position: 'sticky', top: 'calc(var(--nav-h) + 24px)' }}>
+                    <div className="ask-tags">
                         <div className="job-form-section" style={{ marginBottom: 0 }}>
                             <div className="job-form-section-title">
                                 Tags
@@ -233,6 +220,7 @@ export default function CreateTopic() {
                                             {name}
                                             <button
                                                 type="button"
+                                                aria-label={`Remove ${name}`}
                                                 onClick={() => toggleTag(tags.find(t => t.name === name)?.id)}
                                                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--violet-bright)', padding: 0, lineHeight: 1 }}
                                             >
@@ -254,6 +242,7 @@ export default function CreateTopic() {
                                 type="text"
                                 className="form-input"
                                 placeholder="Search tags..."
+                                aria-label="Search tags"
                                 value={tagSearch}
                                 onChange={e => setTagSearch(e.target.value)}
                                 style={{ marginBottom: 10, fontSize: 13 }}
@@ -272,6 +261,7 @@ export default function CreateTopic() {
                                                 key={tag.id}
                                                 type="button"
                                                 disabled={disabled}
+                                                aria-pressed={selected}
                                                 onClick={() => toggleTag(tag.id)}
                                                 style={{
                                                     display: 'flex',
@@ -326,6 +316,22 @@ export default function CreateTopic() {
                                 <li>Max 10 tags per topic</li>
                             </ul>
                         </div>
+                    </div>
+
+                    {/* Submit */}
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                        <LoadingButton
+                            type="submit"
+                            form="topic-form"
+                            className="btn btn-primary pop-on-active"
+                            loading={form.processing}
+                            style={{ padding: '12px 28px', fontSize: 15 }}
+                        >
+                            {topic ? 'Save changes' : 'Post Question'}
+                        </LoadingButton>
+                        <Link href={topic ? `/forum/${topic.slug}` : '/forum'} className="btn btn-ghost">
+                            Cancel
+                        </Link>
                     </div>
                 </div>
             </div>

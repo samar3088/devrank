@@ -18,19 +18,25 @@ class Topic extends Model
         'body',
         'status',
         'is_pinned',
-        'is_hot',
+        'edited_at',
     ];
 
     protected function casts(): array
     {
         return [
             'is_pinned' => 'boolean',
-            'is_hot' => 'boolean',
             'views_count' => 'integer',
             'replies_count' => 'integer',
             'likes_count' => 'integer',
             'last_reply_at' => 'datetime',
+            'edited_at' => 'datetime',
         ];
+    }
+
+    /** The forum list is sorted by last activity, and asking is the first of it. */
+    protected static function booted(): void
+    {
+        static::creating(fn (Topic $topic) => $topic->last_reply_at ??= $topic->created_at ?? now());
     }
 
     public function user()
@@ -53,28 +59,14 @@ class Topic extends Model
         return $this->hasMany(Reply::class);
     }
 
-    public function visibleReplies()
+    public function reports()
     {
-        return $this->hasMany(Reply::class)->where('status', 'visible');
+        return $this->morphMany(ForumReport::class, 'reportable');
     }
 
-    public function likes()
+    /** Questions visitors can see: everything an admin has not hidden. */
+    public function scopeListed($query)
     {
-        return $this->morphMany(Like::class, 'likeable');
-    }
-
-    public function scopeOpen($query)
-    {
-        return $query->where('status', 'open');
-    }
-
-    public function scopePinned($query)
-    {
-        return $query->where('is_pinned', true);
-    }
-
-    public function isOwnedBy(User $user): bool
-    {
-        return $this->user_id === $user->id;
+        return $query->whereIn('topics.status', ['open', 'closed']);
     }
 }

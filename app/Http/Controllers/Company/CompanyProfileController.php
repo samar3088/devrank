@@ -54,7 +54,9 @@ class CompanyProfileController extends Controller
             'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
-        $this->profileService->updateLogo($request->user(), $request->file('logo'));
+        if (! $this->profileService->updateLogo($request->user(), $request->file('logo'))) {
+            return back()->withErrors(['logo' => 'This picture could not be used, or it is too large (40 megapixels for JPG, 25 for others). Please try another one.']);
+        }
 
         return back()->with('success', 'Logo updated successfully!');
     }

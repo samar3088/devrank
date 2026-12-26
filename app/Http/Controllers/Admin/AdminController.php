@@ -8,13 +8,28 @@ use App\Models\JobListing;
 use App\Models\Reply;
 use App\Models\Tag;
 use App\Models\User;
+use App\Models\Topic;
 use App\Services\AdminService;
+use App\Services\ForumService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class AdminController extends Controller
 {
-    public function __construct(private AdminService $adminService) {}
+    public function __construct(private AdminService $adminService, private ForumService $forumService) {}
+
+    /** Search and status are single words; a list in the address (?search[]=a) is ignored. */
+    private function plain(Request $request): Request
+    {
+        foreach (['search', 'status'] as $key) {
+            if (! is_string($request->query($key))) {
+                $request->query->remove($key);
+            }
+        }
+
+        return $request;
+    }
 
     // ── Dashboard ────────────────────────────────────────────────
     public function dashboard()
@@ -28,7 +43,7 @@ class AdminController extends Controller
     public function users(Request $request)
     {
         return Inertia::render('Admin/Users', [
-            'users'   => $this->adminService->getUsers($request),
+            'users'   => $this->adminService->getUsers($this->plain($request)),
             'filters' => $request->only(['search', 'status']),
         ]);
     }
@@ -51,7 +66,7 @@ class AdminController extends Controller
     public function companies(Request $request)
     {
         return Inertia::render('Admin/Companies', [
-            'companies' => $this->adminService->getCompanies($request),
+            'companies' => $this->adminService->getCompanies($this->plain($request)),
             'filters'   => $request->only(['search', 'status']),
         ]);
     }
@@ -68,7 +83,7 @@ class AdminController extends Controller
     public function jobs(Request $request)
     {
         return Inertia::render('Admin/Jobs', [
-            'jobs'    => $this->adminService->getJobs($request),
+            'jobs'    => $this->adminService->getJobs($this->plain($request)),
             'filters' => $request->only(['search', 'status']),
         ]);
     }
@@ -96,32 +111,44 @@ class AdminController extends Controller
     public function topics(Request $request)
     {
         return Inertia::render('Admin/Topics', [
-            'topics'  => $this->adminService->getTopics($request),
+            'topics'  => $this->adminService->getTopics($this->plain($request)),
             'filters' => $request->only(['search', 'status']),
         ]);
+    }
+
+    public function moderateTopic(Request $request, Topic $topic)
+    {
+        $data = $request->validate(['action' => ['bail', 'required', 'string', 'in:keep,pin,unpin,close,open,hide,restore,delete']]);
+        abort_if($data['action'] === 'delete' && ! $request->user()->can('topics.delete'), 403);
+        $this->forumService->moderateTopic($topic, $data['action']);
+
+        return back()->with('success', 'Question updated.');
     }
 
     // ── Forum: moderation queue ───────────────────────────────────
     public function moderation(Request $request)
     {
         return Inertia::render('Admin/Moderation', [
-            'replies' => $this->adminService->getFlaggedReplies($request),
+            'replies' => $this->adminService->getFlaggedReplies($this->plain($request)),
+            'reportedTopics' => Topic::listed()->has('reports')->count(),
             'filters' => $request->only(['search']),
         ]);
     }
 
     public function moderateReply(Request $request, Reply $reply)
     {
-        $request->validate(['action' => ['required', 'in:restore,delete']]);
-        $this->adminService->moderateReply($reply, $request->action);
-        return back()->with('success', 'Reply updated.');
+        $data = $request->validate(['action' => ['bail', 'required', 'string', 'in:keep,hide,restore,delete']]);
+        abort_if($data['action'] === 'delete' && ! $request->user()->can('replies.delete'), 403);
+        $this->forumService->moderateReply($reply, $data['action']);
+        return back()->with('success', 'Answer updated.');
     }
 
     // ── Tags ─────────────────────────────────────────────────────
     public function tags(Request $request)
     {
         return Inertia::render('Admin/Tags', [
-            'tags'    => $this->adminService->getTags($request),
+            'tags'    => $this->adminService->getTags($this->plain($request)),
+            'stats'   => ['pending_tags' => Tag::where('status', 'pending')->count()],
             'filters' => $request->only(['search', 'status']),
         ]);
     }
@@ -146,15 +173,20 @@ class AdminController extends Controller
         ]);
     }
 
-    public function storeCategory(Request $request)
+    private function validCategory(Request $request, ?Category $category = null): array
     {
-        $data = $request->validate([
-            'name'        => ['required', 'string', 'max:100'],
+        return $request->validate([
+            'name'        => ['bail', 'required', 'string', 'max:100', Rule::unique('categories')->whereNull('deleted_at')->ignore($category)],
             'description' => ['nullable', 'string', 'max:500'],
             'icon'        => ['nullable', 'string', 'max:8'],
             'color'       => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'sort_order'  => ['nullable', 'integer', 'min:0'],
+            'sort_order'  => ['nullable', 'integer', 'min:0', 'max:9999'],
         ]);
+    }
+
+    public function storeCategory(Request $request)
+    {
+        $data = $this->validCategory($request);
 
         $this->adminService->createCategory($data);
 
@@ -163,13 +195,7 @@ class AdminController extends Controller
 
     public function updateCategory(Request $request, Category $category)
     {
-        $data = $request->validate([
-            'name'        => ['required', 'string', 'max:100'],
-            'description' => ['nullable', 'string', 'max:500'],
-            'icon'        => ['nullable', 'string', 'max:8'],
-            'color'       => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'sort_order'  => ['nullable', 'integer', 'min:0'],
-        ]);
+        $data = $this->validCategory($request, $category);
 
         $this->adminService->updateCategory($category, $data);
 
@@ -197,7 +223,7 @@ class AdminController extends Controller
     public function profileLogs(Request $request)
     {
         return Inertia::render('Admin/ProfileLogs', [
-            'logs'    => $this->adminService->getProfileLogs($request),
+            'logs'    => $this->adminService->getProfileLogs($this->plain($request)),
             'filters' => $request->only(['search']),
         ]);
     }

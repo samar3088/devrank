@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Category;
+use App\Models\ForumReport;
 use App\Models\JobApplication;
 use App\Models\JobListing;
 use App\Models\ProfileViewLog;
@@ -26,7 +27,7 @@ class AdminService
             'active_jobs'         => JobListing::where('status', 'active')->count(),
             'total_applications'  => JobApplication::count(),
             'pending_tags'        => Tag::where('status', 'pending')->count(),
-            'flagged_replies'     => Reply::where('status', 'moderated')->count(),
+            'flagged_replies'     => $this->waitingReplies()->count() + Topic::listed()->has('reports')->count(),
             'new_candidates_week' => User::role('candidate')->where('created_at', '>=', now()->subWeek())->count(),
             'new_companies_week'  => User::role('company')->where('created_at', '>=', now()->subWeek())->count(),
         ];
@@ -88,31 +89,52 @@ class AdminService
     // ── Forum: topics ────────────────────────────────────────────
     public function getTopics(Request $request)
     {
-        return Topic::with(['user:id,name', 'category:id,name'])
+        return $this->withReasons(Topic::with(['user:id,name', 'category:id,name', 'reports:id,reportable_type,reportable_id,reason'])
+            ->select(['id', 'user_id', 'category_id', 'title', 'slug', 'status', 'is_pinned', 'replies_count', 'views_count', 'created_at'])
             ->when($request->search, fn ($q) =>
                 $q->where('title', 'like', "%{$request->search}%")
             )
             ->when($request->status, fn ($q) =>
-                $q->where('status', $request->status)
+                $request->status === 'reported' ? $q->listed()->has('reports') : $q->where('status', $request->status)
             )
-            ->withTrashed()
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(20)
-            ->withQueryString();
+            ->withQueryString());
     }
 
-    // ── Forum: replies (moderation queue) ────────────────────────
+    // ── Forum: answers waiting for a decision (reported or hidden) ─
+    private function waitingReplies()
+    {
+        return Reply::where(fn ($q) => $q->where('status', '!=', 'visible')
+            ->orWhereIn('id', ForumReport::where('reportable_type', Reply::class)->select('reportable_id')));
+    }
+
     public function getFlaggedReplies(Request $request)
     {
-        return Reply::with(['user:id,name', 'topic:id,title,slug'])
+        return $this->withReasons($this->waitingReplies()
+            ->with(['user:id,name', 'topic:id,title,slug,status', 'reports:id,reportable_type,reportable_id,reason'])
+            ->select(['id', 'user_id', 'topic_id', 'body', 'status', 'created_at'])
             ->when($request->search, fn ($q) =>
                 $q->where('body', 'like', "%{$request->search}%")
             )
-            ->where('status', 'moderated')
-            ->withTrashed()
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(20)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(function ($reply) {
+                preg_match_all('/<img[^>]*src="([^"]+)"/', $reply->body, $found);
+
+                return $reply->setAttribute('preview', Str::limit(trim(html_entity_decode(strip_tags(str_replace('<', ' <', $reply->body)))), 300))
+                    ->setAttribute('pictures', $found[1])
+                    ->makeHidden('body');
+            }));
+    }
+
+    /** The page gets the reasons people gave, not who gave them. */
+    private function withReasons($page)
+    {
+        return $page->through(fn ($item) => $item->setAttribute('reasons', $item->reports->pluck('reason')->all())->makeHidden('reports'));
     }
 
     // ── Tags ─────────────────────────────────────────────────────
@@ -144,7 +166,7 @@ class AdminService
     {
         return Category::create([
             'name'        => $data['name'],
-            'slug'        => $this->uniqueCategorySlug($data['name']),
+            'slug'        => ForumService::freeSlug(Category::class, $data['name'], 'category'),
             'description' => $data['description'] ?? null,
             'icon'        => $data['icon'] ?? null,
             'color'       => $data['color'] ?? null,
@@ -165,7 +187,7 @@ class AdminService
         // Regenerate a unique slug only when the name actually changes.
         if (isset($data['name']) && $data['name'] !== $category->name) {
             $update['name'] = $data['name'];
-            $update['slug'] = $this->uniqueCategorySlug($data['name'], $category->id);
+            $update['slug'] = ForumService::freeSlug(Category::class, $data['name'], 'category', $category->id);
         }
 
         $category->update($update);
@@ -194,17 +216,6 @@ class AdminService
     {
         $category->update(['is_active' => !$category->is_active]);
         return $category->is_active;
-    }
-
-    private function uniqueCategorySlug(string $name, ?int $ignoreId = null): string
-    {
-        $slug = Str::slug($name);
-        $count = Category::withTrashed()
-            ->where('slug', 'like', "{$slug}%")
-            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-            ->count();
-
-        return $count ? "{$slug}-{$count}" : $slug;
     }
 
     // ── Profile access logs ───────────────────────────────────────
@@ -239,16 +250,6 @@ class AdminService
     public function rejectTag(Tag $tag): void
     {
         $tag->update(['status' => 'rejected']);
-    }
-
-    public function moderateReply(Reply $reply, string $action): void
-    {
-        // action: 'restore' or 'delete'
-        if ($action === 'restore') {
-            $reply->update(['status' => 'visible']);
-        } else {
-            $reply->delete();
-        }
     }
 
     public function toggleJobFeatured(JobListing $job): bool

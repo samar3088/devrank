@@ -584,3 +584,84 @@ test('Jobs: a candidate can withdraw only what is still undecided', async () => 
 test('Jobs: styles nobody uses are gone', () => {
     assert.doesNotMatch(readFileSync(JS + '../css/pages/job-detail.css', 'utf8'), /\.benefit/);
 });
+
+// ── Forum ─────────────────────────────────────────────────────────
+const REPLY = { id: 7, user_id: 2, body: '<p>QA answer</p>', is_accepted: false, is_liked: false, likes_count: 3, created_at: '2026-12-01', edited_at: null, user: { name: 'QA Author', total_rank_score: 5 } };
+const pageOf = (data, more = {}) => ({ data, total: data.length, current_page: 1, last_page: 1, links: [], ...more });
+const TOPIC = {
+    topic: { id: 5, user_id: 1, slug: 'qa', title: 'QA Test question', body: '<p>QA body</p>', status: 'open', replies_count: 1, views_count: 3, created_at: '2026-12-01', tags: [], user: { name: 'QA Asker' }, category: { id: 4, name: 'QA', slug: 'qa' } },
+    replies: pageOf([REPLY]), canDelete: false,
+};
+const as = (id, role) => ({ user: { id, roles: [role] } });
+const topicPage = (props = {}) => { globalThis.window = { location: { href: 'https://devrank.test/forum/qa' } }; return html('Pages/Forum/Topic.jsx', { ...TOPIC, ...props }); };
+
+test('Forum: each reader of a question sees the buttons that work for them', async () => {
+    const asker = await topicPage({ auth: as(1, 'candidate') });
+    assert.match(asker, /href="\/forum\/5\/edit"/);
+    assert.match(asker, /✓ Accept/);
+    assert.doesNotMatch(asker, /Delete Topic/);   // someone answered
+    assert.match(await topicPage({ auth: as(1, 'candidate'), canDelete: true }), /Delete Topic/);
+
+    const company = await topicPage({ auth: as(9, 'company') });
+    assert.match(company, /Company accounts cannot post/);
+    assert.equal(company.match(/>Report</g).length, 2);   // question and answer
+
+    const admin = await topicPage({ auth: as(8, 'super_admin') });
+    assert.doesNotMatch(admin, /Compan(y|ies) (accounts )?cannot/);
+    assert.match(admin, />Hide</);
+    assert.match(admin, /Manage question/);
+    assert.doesNotMatch(await topicPage(), />Report<|>Hide</);
+});
+
+test('Forum: "edited" and names tell the truth', async () => {
+    const page = await topicPage({ replies: pageOf([{ ...REPLY, updated_at: '2026-12-09' }]) });
+    assert.doesNotMatch(page, /\(edited\)/);
+    assert.match(page, /QA Author/);
+    const gone = await topicPage({ replies: pageOf([{ ...REPLY, user: null, edited_at: '2026-12-09' }]) });
+    assert.match(gone, /\(edited\)/);
+    assert.match(gone, /Closed account/);
+    assert.doesNotMatch(gone, /href="\/candidate\/2"|undefined|NaN/);
+});
+
+test('Forum: a long question shows its answers in pages with one total', async () => {
+    const page = await topicPage({ replies: pageOf([REPLY], { total: 41, last_page: 3, links: [{ label: '2', url: '/forum/qa?page=2' }] }) });
+    assert.match(page, /41 Answers/i);
+    assert.match(page, /\?page=2/);
+    assert.match(page, /id="answer-7"/);
+});
+
+test('Forum: the list works with a keyboard and offers "New Topic" to candidates only', async () => {
+    const list = (auth) => html('Pages/Forum/Index.jsx', { auth, topics: pageOf([{ ...TOPIC.topic, user: null }]), categories: [{ id: 4, name: 'QA', slug: 'qa', topics_count: 1 }], topContributors: [], trendingTags: [], filters: { category: 4, filters: [] } });
+    const page = await list(as(1, 'candidate'));
+    assert.match(page, /New Topic/);
+    assert.match(page, /<button[^>]*class="category-item active"[^>]*>[^<]*QA/);
+    assert.match(page, /Closed account/);
+    for (const role of ['company', 'super_admin']) assert.doesNotMatch(await list(as(1, role)), /New Topic/);
+});
+
+test('Forum: the question form has labels, tags before the button, and can change a question', async () => {
+    const lists = { categories: [{ id: 4, name: 'QA' }], tags: [{ id: 1, name: 'qa-tag' }] };
+    const page = await html('Pages/Forum/Create.jsx', lists);
+    assert.match(page, /<label[^>]*for="topic-title"/);
+    assert.match(page, /id="topic-title"/);
+    assert.match(page, /aria-pressed="false"/);
+    assert.ok(page.indexOf('qa-tag') < page.indexOf('Post Question'));
+    assert.match(page, /form="topic-form"/);
+
+    const edit = await html('Pages/Forum/Create.jsx', { ...lists, topic: { id: 5, slug: 'qa', title: 'Old title', body: '<p>x</p>', category_id: 4, tags: [1] } });
+    assert.match(edit, /value="Old title"/);
+    assert.match(edit, /Save changes/);
+    assert.match(edit, /aria-pressed="true"/);
+});
+
+test('Forum: the moderation pages open with reported and hidden posts', async () => {
+    const row = { id: 7, preview: 'QA preview', status: 'visible', ai_score: '3.00', reasons: ['QA spam'], pictures: ['/storage/forum-images/qa.png'], user: null, topic: { title: 'QA', slug: 'qa', status: 'open' }, created_at: '2026-12-01' };
+    const answers = (auth) => html('Pages/Admin/Moderation.jsx', { auth, replies: pageOf([row, { ...row, id: 8, status: 'moderated', reasons: [] }]), reportedTopics: 2 });
+    const queue = await answers({ user: { id: 1, roles: ['super_admin'], permissions: ['replies.delete'] } });
+    assert.doesNotMatch(await answers(as(1, 'sub_admin')), />Delete</);
+    for (const words of [/QA spam/, /<img src="\/storage\/forum-images\/qa.png"/, />Keep</, />Hide</, />Restore</, />Delete</, /2 reported questions/]) assert.match(queue, words);
+    const list = (auth) => html('Pages/Admin/Topics.jsx', { auth, topics: pageOf([{ ...TOPIC.topic, reasons: ['QA rude'] }, { ...TOPIC.topic, id: 6, status: 'moderated', reasons: [] }, { ...TOPIC.topic, id: 8, is_pinned: true, status: 'closed', reasons: [] }]) });
+    const topics = await list({ user: { id: 1, roles: ['super_admin'], permissions: ['topics.delete'] } });
+    assert.doesNotMatch(await list(as(1, 'sub_admin')), />Delete</);
+    for (const words of [/QA rude/, />Keep</, />Pin</, />Unpin</, />Close</, />Open</, />Hide</, />Restore</, />Delete</]) assert.match(topics, words);
+});

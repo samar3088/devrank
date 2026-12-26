@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 class CompanyProfileService
 {
@@ -27,22 +28,20 @@ class CompanyProfileService
         return $user->fresh();
     }
 
-    /**
-     * Update company logo
-     */
-    public function updateLogo(User $user, UploadedFile $logo): string
+    /** False when the picture cannot be read; the old logo then stays. */
+    public function updateLogo(User $user, UploadedFile $logo): bool
     {
-        // Delete old logo if exists
-        if ($user->company_logo) {
-            $oldPath = storage_path('app/public/' . $user->company_logo);
-            if (file_exists($oldPath)) {
-                unlink($oldPath);
-            }
+        $path = app(ForumImageService::class)->store($logo, 'company-logos');
+        if (! $path) {
+            return false;
         }
 
-        $path = $logo->store('company-logos', 'public');
+        $old = $user->company_logo;
         $user->update(['company_logo' => $path]);
+        if ($old) {
+            Storage::disk('public')->delete($old);
+        }
 
-        return $path;
+        return true;
     }
 }

@@ -16,15 +16,17 @@ class TagRankingService
 {
     public function forCandidate(int $userId, int $limit = 6): array
     {
+        // Leaving out the few deleted questions is faster than opening every other one.
+        $deletedTopics = DB::table('topics')->select('id')->whereNotNull('deleted_at');
+
         // 1. The candidate's top tags by total likes earned.
         $myTagScores = DB::table('replies')
-            ->join('topics',    'replies.topic_id', '=', 'topics.id')
-            ->join('topic_tag', 'topics.id',        '=', 'topic_tag.topic_id')
+            ->join('topic_tag', 'replies.topic_id', '=', 'topic_tag.topic_id')
             ->join('tags',      'topic_tag.tag_id', '=', 'tags.id')
             ->where('replies.user_id', $userId)
             ->where('replies.status', 'visible')
             ->whereNull('replies.deleted_at')
-            ->whereNull('topics.deleted_at')
+            ->whereNotIn('replies.topic_id', $deletedTopics)
             ->where('tags.status', 'approved')
             ->select(
                 'tags.id   as tag_id',
@@ -45,12 +47,12 @@ class TagRankingService
 
         // 2. One query for every user's like total in those tags, then rank in memory.
         $scoresByTag = DB::table('replies')
-            ->join('topics',    'replies.topic_id', '=', 'topics.id')
-            ->join('topic_tag', 'topics.id',        '=', 'topic_tag.topic_id')
+            ->join('topic_tag', 'replies.topic_id', '=', 'topic_tag.topic_id')
             ->whereIn('topic_tag.tag_id', $tagIds)
+            ->where('replies.likes_count', '>', 0)   // nobody without likes can be ahead
             ->where('replies.status', 'visible')
             ->whereNull('replies.deleted_at')
-            ->whereNull('topics.deleted_at')
+            ->whereNotIn('replies.topic_id', $deletedTopics)
             ->select(
                 'topic_tag.tag_id',
                 'replies.user_id',

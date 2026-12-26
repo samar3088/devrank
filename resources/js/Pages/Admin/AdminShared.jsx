@@ -89,3 +89,13 @@ export function fmtDate(d) {
     if (!d) return '—';
     return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+/** What people wrote when they reported a post. */
+export function ReportReasons({ reasons }) {
+    if (!reasons?.length) return null;
+    return (
+        <div style={{ fontSize: 12, color: 'var(--coral)', marginTop: 4 }}>
+            Reported {reasons.length === 1 ? 'once' : `${reasons.length} times`}: {reasons.slice(0, 5).join(' · ')}{reasons.length > 5 && ' …'}
+        </div>
+    );
+}

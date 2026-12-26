@@ -11,6 +11,8 @@ Schedule::command('jobs:close-silent')->dailyAt('00:05');
 
 Schedule::command('devrank:recompute-scores')->dailyAt('02:00');
 
+Schedule::command('forum:clean-images')->dailyAt('03:00');
+
 // Drain the queue from inside the scheduler so the shared host needs only ONE cron
 // (schedule:run) instead of a separate queue:work cron. Mail notifications are
 // ShouldQueue; there is no persistent worker. Runs every minute in the background

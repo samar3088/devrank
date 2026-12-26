@@ -87,7 +87,6 @@
    container (Home, Legal, profiles) are unaffected. */
 .container > .home-footer:last-child,
 .jobs-container > .home-footer:last-child,
-.forum-container > .home-footer:last-child,
 .profile-container > .home-footer:last-child {
     margin-bottom: -80px;
 }

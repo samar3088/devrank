@@ -103,6 +103,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Report an interview review (any authenticated user)
     Route::post('/interviews/{review}/report', [InterviewController::class, 'report'])->name('interviews.report');
+    Route::post('/forum/{topic}/report',       [ForumController::class, 'reportTopic'])->middleware('throttle:10,1')->name('forum.report');
+    Route::post('/forum/reply/{reply}/report', [ForumController::class, 'reportReply'])->middleware('throttle:10,1')->name('forum.reply.report');
 
     // ── Candidate-only ────────────────────────────────────────────
     Route::middleware('role:candidate')->group(function () {
@@ -133,12 +135,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Forum (throttled to blunt spam/flooding)
         Route::post('/forum',                        [ForumController::class, 'store'])->middleware('throttle:20,1')->name('forum.store');
         Route::post('/forum/upload-image',           [ForumController::class, 'uploadImage'])->middleware('throttle:30,1')->name('forum.upload-image');
-        Route::delete('/forum/{topic}',              [ForumController::class, 'destroyTopic'])->name('forum.destroy');
+        Route::get('/forum/{topic}/edit',            [ForumController::class, 'edit'])->name('forum.edit');
+        Route::put('/forum/{topic}',                 [ForumController::class, 'update'])->middleware('throttle:20,1')->name('forum.update');
+        Route::delete('/forum/{topic}',              [ForumController::class, 'destroyTopic'])->middleware('throttle:20,1')->name('forum.destroy');
         Route::post('/forum/{topic}/reply',          [ForumController::class, 'storeReply'])->middleware('throttle:30,1')->name('forum.reply');
-        Route::put('/forum/reply/{reply}',           [ForumController::class, 'updateReply'])->name('forum.reply.update');
-        Route::delete('/forum/reply/{reply}',        [ForumController::class, 'destroyReply'])->name('forum.reply.destroy');
-        Route::post('/forum/{topic}/accept/{reply}', [ForumController::class, 'acceptReply'])->name('forum.accept');
-        Route::post('/forum/reply/{reply}/like',     [ForumController::class, 'toggleLike'])->name('forum.like');
+        Route::put('/forum/reply/{reply}',           [ForumController::class, 'updateReply'])->middleware('throttle:30,1')->name('forum.reply.update');
+        Route::delete('/forum/reply/{reply}',        [ForumController::class, 'destroyReply'])->middleware('throttle:30,1')->name('forum.reply.destroy');
+        Route::post('/forum/{topic}/accept/{reply}', [ForumController::class, 'acceptReply'])->middleware('throttle:30,1')->name('forum.accept');
+        Route::post('/forum/reply/{reply}/like',     [ForumController::class, 'toggleLike'])->middleware('throttle:60,1')->name('forum.like');
         // Own details
         Route::get('/candidate/profile', [\App\Http\Controllers\CandidateProfileController::class, 'edit'])->name('candidate.profile.edit');
         Route::put('/candidate/profile', [\App\Http\Controllers\CandidateProfileController::class, 'update'])->name('candidate.profile.update');
@@ -183,7 +187,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/jobs/{job}',   [\App\Http\Controllers\Company\JobController::class, 'destroy'])->name('jobs.destroy');
         Route::get('/profile',         [\App\Http\Controllers\Company\CompanyProfileController::class, 'edit'])->name('profile.edit');
         Route::put('/profile',         [\App\Http\Controllers\Company\CompanyProfileController::class, 'update'])->name('profile.update');
-        Route::post('/profile/logo',   [\App\Http\Controllers\Company\CompanyProfileController::class, 'updateLogo'])->name('profile.logo');
+        Route::post('/profile/logo',   [\App\Http\Controllers\Company\CompanyProfileController::class, 'updateLogo'])->middleware('throttle:10,1')->name('profile.logo');
         Route::get('/interests',       [InterestController::class, 'companyIndex'])->name('interests.index');
         Route::get('/talent',          [\App\Http\Controllers\MatchController::class, 'talent'])->name('talent');
         // Applicants (view who applied + move them through the pipeline)
@@ -222,6 +226,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/jobs/{job}/featured',               [AdminController::class, 'toggleJobFeatured'])->name('jobs.featured');
         Route::post('/jobs/{job}/status',                 [AdminController::class, 'updateJobStatus'])->name('jobs.status');
         Route::get('/topics',                             [AdminController::class, 'topics'])->name('topics');
+        Route::post('/topics/{topic}',                    [AdminController::class, 'moderateTopic'])->name('topics.action');
         Route::get('/moderation',                         [AdminController::class, 'moderation'])->name('moderation');
         Route::post('/moderation/{reply}',                [AdminController::class, 'moderateReply'])->name('moderation.action');
         Route::get('/tags',                               [AdminController::class, 'tags'])->name('tags');

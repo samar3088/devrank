@@ -49,13 +49,14 @@ class PublicProfileService
         }
 
         $repliesCount  = $user->replies()->where('status', 'visible')->count();
-        $topicsCount   = $user->topics()->count();
+        $topicsCount   = $user->topics()->listed()->count();
         $likesReceived = (int) $user->replies()->where('status', 'visible')->sum('likes_count');
 
         // Top 5 recent answers (for Answers tab)
         $recentAnswers = Reply::with(['topic:id,title,slug', 'topic.tags:id,name,slug'])
             ->where('user_id', $userId)
             ->where('status', 'visible')
+            ->whereHas('topic', fn ($q) => $q->listed())
             ->orderByDesc('likes_count')
             ->limit(5)
             ->get()

@@ -106,9 +106,9 @@ class CredentialService
         $rank  = $this->globalRank($user);
         $total = User::role('candidate')->where('is_active', true)->count();
 
-        $acceptedAnswers = Reply::where('user_id', $user->id)->where('is_accepted', true)->count();
+        $acceptedAnswers = Reply::where('user_id', $user->id)->where('status', 'visible')->where('is_accepted', true)->count();
         $likesReceived   = (int) Reply::where('user_id', $user->id)->where('status', 'visible')->sum('likes_count');
-        $topics          = Topic::where('user_id', $user->id)->count();
+        $topics          = Topic::listed()->where('user_id', $user->id)->count();
         $quizzesPassed   = DB::table('quiz_attempts')
             ->where('user_id', $user->id)->where('status', 'completed')->count();
 

@@ -18,6 +18,7 @@ class Reply extends Model
         'status',
         'moderation_reason',
         'ai_score',
+        'edited_at',
     ];
 
     protected function casts(): array
@@ -26,6 +27,7 @@ class Reply extends Model
             'is_accepted' => 'boolean',
             'likes_count' => 'integer',
             'ai_score' => 'decimal:2',
+            'edited_at' => 'datetime',
         ];
     }
 
@@ -44,13 +46,13 @@ class Reply extends Model
         return $this->morphMany(Like::class, 'likeable');
     }
 
-    public function scopeVisible($query)
+    public function reports()
     {
-        return $query->where('status', 'visible');
+        return $this->morphMany(ForumReport::class, 'reportable');
     }
 
-    public function isOwnedBy(User $user): bool
+    public function scopeVisible($query)
     {
-        return $this->user_id === $user->id;
+        return $query->where('replies.status', 'visible');
     }
 }

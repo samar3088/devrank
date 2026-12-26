@@ -30,9 +30,9 @@ class DashboardService
         $replies          = $user->replies()->get(['status', 'is_accepted', 'likes_count']);
         $visibleReplies   = $replies->where('status', 'visible');
         $totalReplies     = $visibleReplies->count();
-        $totalTopics      = $user->topics()->count();
+        $totalTopics      = $user->topics()->listed()->count();
         $totalLikes       = (int) $visibleReplies->sum('likes_count');
-        $acceptedAnswers  = $replies->where('is_accepted', true)->count();
+        $acceptedAnswers  = $visibleReplies->where('is_accepted', true)->count();
 
         // Global rank position
         $credentials  = app(CredentialService::class);

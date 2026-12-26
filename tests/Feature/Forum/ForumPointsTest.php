@@ -2,34 +2,14 @@
 
 namespace Tests\Feature\Forum;
 
-use App\Models\Category;
-use App\Models\Reply;
-use App\Models\Topic;
 use App\Models\User;
+use Tests\Support\MakesForum;
 use Tests\Support\MakesUsers;
 use Tests\TestCase;
 
 class ForumPointsTest extends TestCase
 {
-    use MakesUsers;
-
-    private function topic(User $owner): Topic
-    {
-        $category = Category::firstOrCreate(['slug' => 'qa-test'], ['name' => 'QA Test', 'is_active' => true]);
-
-        return Topic::create([
-            'user_id' => $owner->id, 'category_id' => $category->id, 'title' => 'QA Test topic',
-            'slug' => 'qa-test-'.uniqid(), 'body' => '<p>QA Test body</p>', 'status' => 'open',
-        ]);
-    }
-
-    private function reply(User $author, Topic $topic): Reply
-    {
-        $this->actingAs($author)->post("/forum/{$topic->id}/reply", ['body' => '<p>A useful QA Test answer</p>'])
-            ->assertSessionHasNoErrors();
-
-        return Reply::latest('id')->first();
-    }
+    use MakesForum, MakesUsers;
 
     public function test_reply_points_stop_at_the_daily_limit_and_start_again_next_day(): void
     {

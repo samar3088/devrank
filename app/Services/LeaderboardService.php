@@ -26,7 +26,7 @@ class LeaderboardService
             ->select('id', 'name', 'location', 'years_of_experience', 'total_rank_score', 'human_score', 'avatar', 'anonymous', 'show_location')
             ->where('is_active', true)
             ->where('total_rank_score', '>', 0)
-            ->withCount(['topics', 'replies'])
+            ->withCount(['topics' => fn ($q) => $q->listed(), 'replies' => fn ($q) => $q->visible()])
             ->addSelect([
                 'likes_received' => Reply::selectRaw('COALESCE(SUM(likes_count), 0)')
                     ->whereColumn('user_id', 'users.id')
